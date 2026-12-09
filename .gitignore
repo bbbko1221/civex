@@ -1,0 +1,24 @@
+# Dépendances et artefacts de build
+node_modules/
+.next/
+out/
+dist/
+build/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+venv/
+.venv/
+
+# Configuration locale (jeton Cesium)
+web/.env.local
+
+# Documentation exclue du dépôt
+README*.md
+
+# Journaux et résultats de tests locaux
+*.log
+web/test-results/

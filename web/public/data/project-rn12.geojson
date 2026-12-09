@@ -1,0 +1,85 @@
+{
+  "type": "FeatureCollection",
+  "name": "RN12_Trace",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "RN12",
+        "pk": "12+000",
+        "label": "P12",
+        "type": "route"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [-10.16, 29.38, 250],
+          [-10.15, 29.39, 270],
+          [-10.14, 29.40, 300],
+          [-10.13, 29.41, 280],
+          [-10.12, 29.42, 260]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "PK_Marker",
+        "pk": "12+000",
+        "label": "P12"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-10.16, 29.38, 250]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "PK_Marker",
+        "pk": "13+000",
+        "label": "P13"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-10.15, 29.39, 270]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "PK_Marker",
+        "pk": "14+000",
+        "label": "P14"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-10.14, 29.40, 300]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "PK_Marker",
+        "pk": "15+000",
+        "label": "P15"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-10.13, 29.41, 280]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "PK_Marker",
+        "pk": "16+000",
+        "label": "P16"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [-10.12, 29.42, 260]
+      }
+    }
+  ]
+}

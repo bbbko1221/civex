@@ -1,0 +1,10 @@
+customtkinter>=5.2.0
+pillow>=10.0.0
+pandas>=2.0.0
+numpy>=1.24.0
+openpyxl>=3.1.0
+pdfplumber>=0.10.0
+folium>=0.15.0
+matplotlib>=3.7.0
+contextily>=1.3.0
+tkintermapview>=1.30

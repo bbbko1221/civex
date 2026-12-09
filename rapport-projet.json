@@ -1,0 +1,352 @@
+{
+  "project": {
+    "name": "BTP AI Suite",
+    "version": "1.0.0",
+    "description": "Plateforme BTP AI Suite - Construction/Engineering AI Management Platform",
+    "tech_stack": {
+      "framework": "Next.js 14 (App Router)",
+      "language": "TypeScript 5.4",
+      "styling": "Tailwind CSS 3.4",
+      "ui_primitives": "Radix UI",
+      "maps": ["Leaflet 1.9", "Three.js 0.160", "CesiumJS 1.144"],
+      "charts": "Recharts 2.10",
+      "animations": "Framer Motion 11",
+      "icons": "Lucide React 0.468"
+    },
+    "build_status": "✓ Compiles successfully, 0 lint errors"
+  },
+  "infrastructure": {
+    "root_layout_provider_nesting": [
+      "SettingsProvider",
+      "ThemeApplicator",
+      "DatabaseProvider",
+      "AuthProvider",
+      "ProjectProvider",
+      "ActivityProvider",
+      "MarketProvider"
+    ],
+    "persistence": {
+      "localStorage": {
+        "btp_app_settings": "Full AppSettings object (44 fields) - SettingsProvider",
+        "btp_market_data": "Market notices array - MarketProvider",
+        "btp_database": "{users, activities, projects, connectors} - DatabaseProvider"
+      },
+      "sessionStorage": {
+        "btp_user": "Current user object - AuthProvider",
+        "btp_projects": "All projects array - ProjectProvider",
+        "btp_current_project_id": "Active project ID - ProjectProvider",
+        "btp_user_activity": "User activity array - ActivityProvider"
+      }
+    },
+    "environment_variables": {
+      "NEXT_PUBLIC_API_URL": "http://localhost:8000",
+      "NEXT_PUBLIC_APP_NAME": "BTP AI Suite",
+      "NEXT_PUBLIC_APP_VERSION": "1.0.0",
+      "NEXT_PUBLIC_CESIUM_ION_TOKEN": "Configured in .env.local"
+    }
+  },
+  "routes": {
+    "public": [
+      {
+        "path": "/",
+        "file": "app/page.tsx",
+        "description": "Home redirect — sends to /dashboard if logged in, else /login"
+      },
+      {
+        "path": "/login",
+        "file": "app/login/page.tsx",
+        "description": "Authentication page with email/password form and demo account hints"
+      }
+    ],
+    "protected": [
+      {
+        "path": "/dashboard",
+        "file": "app/(app)/dashboard/page.tsx",
+        "description": "Role-based dashboard router — redirects to /projets if no project selected"
+      },
+      {
+        "path": "/dashboard/ceo",
+        "file": "app/(app)/dashboard/ceo/page.tsx",
+        "description": "CEO Dashboard Macro — stats, map, users with activity, project, alerts"
+      },
+      {
+        "path": "/dashboard/cdp",
+        "file": "app/(app)/dashboard/cdp/page.tsx",
+        "description": "Chef de Projet — portfolio view, map, tasks to validate"
+      },
+      {
+        "path": "/dashboard/ingenieur",
+        "file": "app/(app)/dashboard/ingenieur/page.tsx",
+        "description": "Ingénieur d'Études — calculations, tasks, map"
+      },
+      {
+        "path": "/dashboard/technicien",
+        "file": "app/(app)/dashboard/technicien/page.tsx",
+        "description": "Technicien — file imports, tasks, map"
+      },
+      {
+        "path": "/dashboard/service_marche",
+        "file": "app/(app)/dashboard/service_marche/page.tsx",
+        "description": "Service Marché — market notices, search, filters, charts, map"
+      },
+      {
+        "path": "/projets",
+        "file": "app/(app)/projets/page.tsx",
+        "description": "Project management — list, create (code 1234), delete (code 1234)"
+      },
+      {
+        "path": "/workflow",
+        "file": "app/(app)/workflow/page.tsx",
+        "description": "Workflow overview — 10 steps in 4 phases with status indicators"
+      },
+      {
+        "path": "/workflow/etape/[slug]",
+        "file": "app/(app)/workflow/etape/[slug]/page.tsx",
+        "description": "Individual step detail — actions, document slots, status advancement"
+      },
+      {
+        "path": "/validation",
+        "file": "app/(app)/validation/page.tsx",
+        "description": "Milestone validation — pending actions, all milestones list"
+      },
+      {
+        "path": "/parametres",
+        "file": "app/(app)/parametres/page.tsx",
+        "description": "Settings — 8 sections (General, Workflow, AI, Connectors, Data, Users, Display, API)"
+      },
+      {
+        "path": "/orchestrateur",
+        "file": "app/(app)/orchestrateur/page.tsx",
+        "description": "AI Agent orchestrator — agent control, logs, auto-refresh"
+      }
+    ]
+  },
+  "contexts": {
+    "SettingsProvider": {
+      "file": "lib/settings-context.tsx",
+      "storage": "localStorage:btp_app_settings",
+      "state": "AppSettings (44 fields)",
+      "methods": ["updateSetting(key, value)", "resetSettings()"],
+      "fields": ["theme", "language", "notifications", "emailNotifications", "soundNotifications", "autoSave", "autoSaveInterval", "autoValidation", "stepDependencies", "parallelExecution", "requireAllDocs", "notifyOnComplete", "strictMode", "aiEnabled", "aiModel", "confidenceThreshold", "temperature", "enableVision", "enableOcr", "autoAnalyze", "autocad", "covadis", "revit", "excel", "openclaw", "files", "autoReconnect", "timeout", "autoBackup", "backupInterval", "retentionDays", "compressBackups", "exportFormat", "mapDefaultView", "showGridLines", "showCoordinates", "distanceUnit", "rateLimitEnabled", "rateLimit", "webhookEnabled", "loggingEnabled"]
+    },
+    "DatabaseProvider": {
+      "file": "lib/database-context.tsx",
+      "storage": "localStorage:btp_database",
+      "state": ["users", "activities", "projects", "connectors", "isConnected", "lastSync"],
+      "methods": ["query(collection, filter)", "insert(collection, data)", "update(collection, id, data)", "remove(collection, id)", "sync()"],
+      "collections": ["users", "activities", "projects", "connectors"]
+    },
+    "AuthProvider": {
+      "file": "lib/auth-context.tsx",
+      "storage": "sessionStorage:btp_user",
+      "state": ["user", "isLoading"],
+      "methods": ["login(email, password)", "logout()"],
+      "role_detection": "Email keywords: ceo → cdp → ingenieur → technicien → service_marche (default)"
+    },
+    "ProjectProvider": {
+      "file": "components/providers/project-provider.tsx",
+      "storage": "sessionStorage:btp_projects, btp_current_project_id",
+      "state": ["projects", "currentProject", "isLoading"],
+      "methods": ["loadProject(id)", "createProject(data)", "deleteProject(id, code)", "resetProject()", "updateProjectBudget(depenses)"],
+      "delete_code": "1234"
+    },
+    "ActivityProvider": {
+      "file": "lib/activity-context.tsx",
+      "storage": "sessionStorage:btp_user_activity",
+      "state": ["users", "currentUserActivity"],
+      "methods": ["trackAction(action, page)", "updatePresence(isOnline)"]
+    },
+    "MarketProvider": {
+      "file": "lib/market-context.tsx",
+      "storage": "localStorage:btp_market_data",
+      "state": ["notices", "stats", "isConnected", "lastSync", "isLoading", "searchQuery", "filterType", "filterStatut"],
+      "methods": ["toggleFavori(id)", "marquerRetenu(id)", "sync()"],
+      "computed": ["filteredNotices"]
+    },
+    "ThemeApplicator": {
+      "file": "components/providers/theme-applicator.tsx",
+      "storage": "None (reads from SettingsProvider)",
+      "effect": "Applies dark/light class to document.documentElement based on settings.theme"
+    }
+  },
+  "ui_components": {
+    "design_system": [
+      "Badge (6 variants: default, success, warning, danger, purple, cyan)",
+      "Button (6 variants × 4 sizes: default, success, warning, danger, ghost, outline × default, sm, lg, icon)",
+      "Card (Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter)",
+      "Dialog (Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter)",
+      "Input (styled input field)",
+      "Label (form label)",
+      "RadialGauge (SVG circular progress indicator)",
+      "Tabs (Tabs, TabsList, TabsTrigger, TabsContent)",
+      "Textarea (styled textarea)",
+      "Toggle (switch toggle: sm/md, with label/description)"
+    ],
+    "layout": [
+      "Sidebar (left nav with categories, workflow steps, logout)",
+      "Header (top bar with project selector, search, AI badge, user info)",
+      "RightPanel (AI chat interface + MCP connector status)",
+      "StatusBar (bottom bar with message and version)"
+    ],
+    "workflow": [
+      "DocumentSlot (document slot with status-based actions: import, generate, analyze, view, replace)",
+      "DocumentAnalysis (document analysis: upload/generate tabs, OCR + LLM Vision simulation)",
+      "CreateProjectModal (new project form with code confirmation)"
+    ],
+    "maps": [
+      "MapViewer (multi-mode: 2D Leaflet, 3D Three.js, Cesium, split)",
+      "CesiumViewer (full CesiumJS integration with 9 tools, export JSON/CSV/PNG)"
+    ],
+    "auth": [
+      "AuthGuard (redirects unauthenticated users to /login)",
+      "PublicRoute (redirects authenticated users to /dashboard/{role})"
+    ]
+  },
+  "features_by_page": {
+    "login": ["Email/password authentication", "Role detection from email keywords", "Demo account hints", "Auto-redirect if authenticated"],
+    "dashboard_ceo": ["Stats cards (statut, avancement, budget, alertes)", "Map with tools (navigate, measure, area, annotate)", "User list with expandable activity history", "Active project card", "Alerts list", "DB connection indicator"],
+    "dashboard_cdp": ["Stats cards", "Map view", "Active project with current step", "Tasks to validate from notifications"],
+    "dashboard_ingenieur": ["Stats cards", "Map view", "Tasks list", "Recent calculations from workflow"],
+    "dashboard_technicien": ["Stats cards", "Map view", "Tasks list", "Recent file imports"],
+    "dashboard_service_marche": ["Market stats (total, ouverts, clos, attribués)", "AMP portal connection with sync", "Search and filters (type, statut)", "Notices list with expand/favori/retenu", "Documents per notice", "Sector distribution chart", "Type distribution chart", "Map placeholder"],
+    "projets": ["Project card grid (3 columns)", "Create new project (modal with code 1234)", "Delete project (confirmation dialog with code 1234)", "Active project highlighting", "Load project on click"],
+    "workflow_overview": ["4 phases with 10 steps", "Visual status indicators (color-coded)", "Service badges", "Clickable links to step detail"],
+    "workflow_etape": ["Step description card", "Action cards with expand/collapse", "Document slots with status-based actions", "Notes textarea per action", "Status advancement (not_started → in_progress → completed → verified)", "Generate all missing docs", "Analyze all docs", "Previous/next step navigation", "Document analysis integration"],
+    "validation": ["Priority actions grid", "Full milestones list with status badges"],
+    "parametres": {
+      "general": ["Language (fr/ar/en)", "Push/email/sound notifications", "Auto-save with interval"],
+      "workflow": ["Auto-validation", "Step dependencies", "Parallel execution", "Required docs enforcement", "Completion notifications", "Strict mode"],
+      "ai": ["Enable/disable AI", "Model selection (GPT-4, GPT-3.5, Claude, Llama, Mistral)", "Confidence threshold slider", "Temperature slider", "Vision toggle", "OCR toggle", "Auto-analyze toggle"],
+      "connectors": ["Toggle 6 MCP connectors", "Auto-reconnect", "Timeout configuration"],
+      "data": ["Auto-backup", "Backup interval", "Compression", "Retention days", "Export format (JSON/CSV/XLSX/PDF)"],
+      "users": ["Roles & permissions list", "Current session info", "Logout"],
+      "display": ["Theme (dark/light/system)", "Map default view (2D/3D/Cesium/Split)", "Grid lines toggle", "Coordinates toggle", "Distance units (m/km/ft)"],
+      "api": ["Rate limiting", "Webhooks toggle", "Logging toggle", "Export/import settings"]
+    },
+    "orchestrateur": ["Stats (running/waiting/errors/total)", "Agent list with status and progress bars", "Start/stop toggle per agent", "Agent expansion (description, MCP, duration)", "Execution log with type filtering", "Auto-refresh (3s interval)", "Start all / Stop all buttons", "Search/filter"]
+  },
+  "workflow_steps": {
+    "total": 10,
+    "phases": [
+      {
+        "name": "Études & Topographie",
+        "steps": [
+          {"num": "1", "slug": "etudes-preliminaires", "service": "Direction"},
+          {"num": "2", "slug": "topographie", "service": "Service Infra"}
+        ]
+      },
+      {
+        "name": "Conception Géométrique",
+        "steps": [
+          {"num": "3", "slug": "trace-en-plan", "service": "Service Études"},
+          {"num": "4", "slug": "profil-en-long", "service": "Service Études"},
+          {"num": "5", "slug": "profil-en-travers", "service": "Service Études"}
+        ]
+      },
+      {
+        "name": "Cubatures & Métrés",
+        "steps": [
+          {"num": "6", "slug": "cubatures-metres", "service": "Service Infra"}
+        ]
+      },
+      {
+        "name": "Marchés & Exécution",
+        "steps": [
+          {"num": "7", "slug": "estimation-devis", "service": "Service Marché"},
+          {"num": "8", "slug": "appel-d-offres", "service": "Service Marché"},
+          {"num": "9", "slug": "execution-suivi", "service": "Service Infra"},
+          {"num": "10", "slug": "reception-cloture", "service": "Direction"}
+        ]
+      }
+    ],
+    "market_portal_integration": {
+      "step_7_estimation_devis": ["Consultation des prix du marché (AMP)", "Rapport de prix du marché"],
+      "step_8_appel_d_offres": ["Connexion au portail AMP", "Publication de l'avis d'appel d'offres", "Suivi des consultations (questions/réponses)", "Ouverture des plis", "Analyse des offres + tableau comparatif", "Attribution du marché sur AMP"],
+      "step_9_execution_suivi": ["Gestion des avenants marché (AMP)", "Suivi des paiements (situations, attestations)"],
+      "step_10_reception_cloture": ["Décompte général et définitif (DGD)", "Clôture du marché sur AMP", "Attestation de clôture"]
+    }
+  },
+  "rbac": {
+    "roles": ["ceo", "cdp", "ingenieur", "technicien", "service_marche"],
+    "permissions": {
+      "ceo": ["dashboard", "projets", "workflow", "validation", "finance", "ao", "execution", "cloture", "documents"],
+      "cdp": ["dashboard", "projets", "workflow", "validation", "execution", "documents"],
+      "ingenieur": ["dashboard", "projets", "workflow", "validation", "topographie", "conception", "documents"],
+      "technicien": ["dashboard", "projets", "workflow", "topographie", "import", "mcp", "documents"],
+      "service_marche": ["dashboard", "projets", "workflow", "validation", "ao", "soumissions", "contrats", "execution", "documents"]
+    }
+  },
+  "external_integrations": {
+    "cesiumjs": {
+      "status": "Fully implemented",
+      "config": "next.config.js transpiles cesium/three, CESIUM_BASE_URL=/cesium",
+      "assets": "Copied from node_modules/cesium/Build/Cesium to public/cesium",
+      "ion_token": "Configured in .env.local",
+      "features": ["Terrain loading (asset ID 1)", "3D Tiles bridge (asset ID 96188)", "Procedural road geometry", "Profile lines", "9 interactive tools", "Export JSON/CSV/PNG", "GeoJSON data loading"]
+    },
+    "leaflet": {
+      "status": "Implemented via react-leaflet",
+      "tile_source": "ArcGIS World Imagery",
+      "features": ["Route polyline", "PK markers with custom divIcons", "Popups"]
+    },
+    "threejs": {
+      "status": "Implemented via @react-three/fiber + @react-three/drei",
+      "features": ["Procedural terrain mesh", "Animated material", "Route line", "Orbit controls", "Grid", "Fog", "Shadows"]
+    },
+    "backend_api": {
+      "url": "http://localhost:8000",
+      "endpoint": "GET /api/projects/1/map-data",
+      "purpose": "Returns GeoJSON for Cesium visualization"
+    },
+    "mcp_connectors": {
+      "status": "UI prepared, backend integration pending",
+      "connectors": [
+        {"id": "autocad", "name": "AutoCAD / Civil 3D MCP", "purpose": "Design and drafting"},
+        {"id": "covadis", "name": "Covadis MCP", "purpose": "Topographic calculations and VRD"},
+        {"id": "revit", "name": "Revit MCP", "purpose": "BIM modeling"},
+        {"id": "excel", "name": "Excel MCP", "purpose": "Spreadsheets and financial calculations"},
+        {"id": "openclaw", "name": "OpenClaw MCP", "purpose": "AI assistant and orchestration"},
+        {"id": "files", "name": "Fichiers & OS MCP", "purpose": "File management"}
+      ]
+    },
+    "amp_portal": {
+      "status": "UI prepared for integration",
+      "portal": "www.marches.gov.ma",
+      "features": ["Market notice search", "Filter by type/status", "Favori/retenu marking", "Sync button"],
+      "data": "8 demo notices with Moroccan public procurement data"
+    },
+    "ai_integration": {
+      "status": "UI prepared, backend integration pending",
+      "models": ["GPT-4 (default)", "GPT-3.5", "Claude 3.5 Sonnet", "Llama 3.1 70B", "Mistral Large"],
+      "features": ["Confidence threshold", "Temperature", "Vision", "OCR", "Auto-analyze"],
+      "agents": "6 AI agents with simulated progress, start/stop controls, execution logs"
+    }
+  },
+  "demo_data": {
+    "users": 6,
+    "projects": 2,
+    "market_notices": 8,
+    "mcp_connectors": 6,
+    "ai_agents": 6,
+    "activities": 8,
+    "workflow_steps": 10
+  },
+  "data_types": {
+    "auth": ["UserRole", "User"],
+    "projects": ["ProjectStatus", "ProjectMetadata", "ProjectWorkflowState", "ProjectFile", "ProjectPlan", "ProjectBudget", "Project"],
+    "rbac": ["roleLabels", "roleDescriptions", "hasPageAccess()", "getDashboardPath()", "getRoleColor()", "getRoleBadgeVariant()"],
+    "settings": ["Theme", "Language", "MapView", "DistanceUnit", "AppSettings"],
+    "market": ["MarketNotice", "MarketStat"],
+    "database": ["DBUser", "DBActivity", "DBProject", "DBMCPConnector", "DBSettings"],
+    "activity": ["UserActivity"],
+    "workflow": ["ActionStatus", "AnalysisResult", "StepAction", "Step"],
+    "orchestrateur": ["AgentStatus", "Agent", "LogEntry"],
+    "document": ["DocStatus", "AnalysisStatus"]
+  },
+  "file_counts": {
+    "pages": 16,
+    "contexts": 7,
+    "ui_components": 21,
+    "total_source_files": 56
+  }
+}

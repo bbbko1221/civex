@@ -130,5 +130,53 @@ class TestMathematicalEngine:
         assert self.engine.summary['ecarts_prix_unitaire'] == 0
 
 
+    def test_compare_extra_line_first_does_not_reuse_previous_result(self):
+        """Une ligne supplémentaire triée en premier ne doit pas lire un result périmé."""
+        bpde = pd.DataFrame([{
+            "numero": "1.1", "designation": "Terrassement", "unite": "m3",
+            "quantite": 2.0, "prix_unitaire": 3.0, "montant": 6.0,
+        }])
+        offer = pd.DataFrame([{
+            "numero": "0", "designation": "Ligne en trop", "unite": "m3",
+            "quantite": 2.0, "prix_unitaire": 3.0, "montant": 6.0,
+        }])
+        results = self.engine.compare(bpde, offer)
+        extra = [r for r in results if r.statut == "LIGNE_SUPPLEMENTAIRE"]
+        assert len(extra) == 1
+        assert extra[0].numero == "0"
+        assert extra[0].mt_recalcule == 6.0
+        assert extra[0].erreur_arithmetique is False
+
+    def test_compare_extra_line_detects_its_own_arithmetic_error(self):
+        """L'erreur arithmétique d'une ligne supplémentaire est la sienne, pas la précédente."""
+        bpde = pd.DataFrame([{
+            "numero": "1.1", "designation": "Terrassement", "unite": "m3",
+            "quantite": 5.0, "prix_unitaire": 3.0, "montant": 15.0,
+        }])
+        offer = pd.DataFrame([
+            {
+                "numero": "1.1", "designation": "Terrassement", "unite": "m3",
+                "quantite": 5.0, "prix_unitaire": 3.0, "montant": 15.0,
+            },
+            {
+                "numero": "9.9", "designation": "Ligne en trop", "unite": "m3",
+                "quantite": 2.0, "prix_unitaire": 3.0, "montant": 15.0,
+            },
+        ])
+        results = self.engine.compare(bpde, offer)
+        extra = [r for r in results if r.statut == "LIGNE_SUPPLEMENTAIRE"]
+        assert len(extra) == 1
+        assert extra[0].numero == "9.9"
+        assert extra[0].erreur_arithmetique is True
+
+    def test_offer_line_uses_its_own_montant_propose(self):
+        line = OfferLine(
+            numero="1.1", designation="Terrassement", unite="m3",
+            quantite_proposee=2.0, prix_unitaire_propose=3.0, montant_propose=7.0,
+        )
+        assert line.montant_recalcule == 6.0
+        assert line.erreur_arithmetique is True
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

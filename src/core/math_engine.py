@@ -33,7 +33,7 @@ class OfferLine:
     unite: str
     quantite_proposee: float
     prix_unitaire_propose: float
-    montant_propose: float = field(init=False)
+    montant_propose: float
     erreur_arithmetique: bool = field(default=False, init=False)
     montant_recalcule: float = field(init=False)
 
@@ -139,17 +139,23 @@ class MathematicalEngine:
                     statut="LIGNE_MANQUANTE_DANS_OFFRE"
                 )
             else:
+                # Une ligne supplémentaire doit être évaluée avec SES propres
+                # valeurs : `result` n'existe pas encore pendant la construction.
+                qte_o = float(offer_row['quantite'])
+                pu_o = float(offer_row['prix_unitaire'])
+                mt_o = float(offer_row['montant'])
+                mt_recalc = round(qte_o * pu_o, 2)
                 result = ComparisonResult(
                     numero=num,
                     designation=offer_row['designation'],
                     unite=offer_row['unite'],
                     qte_estimee=0, pu_estime=0, mt_estime=0,
-                    qte_proposee=float(offer_row['quantite']),
-                    pu_propose=float(offer_row['prix_unitaire']),
-                    mt_propose=float(offer_row['montant']),
-                    mt_recalcule=round(float(offer_row['quantite']) * float(offer_row['prix_unitaire']), 2),
+                    qte_proposee=qte_o,
+                    pu_propose=pu_o,
+                    mt_propose=mt_o,
+                    mt_recalcule=mt_recalc,
                     ecart_qte=0, ecart_pu=0, ecart_mt=0, ecart_pu_pct=0,
-                    erreur_arithmetique=abs(result.mt_recalcule - float(offer_row['montant'])) > self.tolerance,
+                    erreur_arithmetique=abs(mt_recalc - mt_o) > self.tolerance,
                     statut="LIGNE_SUPPLEMENTAIRE"
                 )
 

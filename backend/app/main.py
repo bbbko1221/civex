@@ -2,19 +2,55 @@
 Backend FastAPI - BTP AI Suite
 API REST + WebSocket pour l'orchestration MCP
 """
+import json
+import os
+import sqlite3
 import sys
 from pathlib import Path
+from typing import Optional
+
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-from typing import Optional
-import json
-import sqlite3
-from pathlib import Path
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
 
-DB_PATH = Path(__file__).resolve().parent.parent.parent / "data" / "btp.db"
+DB_PATH = ROOT / "data" / "btp.db"
+
+# Liste blanche des outils MCP : aucun appel dynamique de méthode fourni par le client.
+ALLOWED_DATA_ROOTS = tuple(
+    Path(p).resolve()
+    for p in os.getenv("BTP_MCP_ALLOWED_DIRS", str(ROOT / "data")).split(os.pathsep)
+    if p
+)
+
+
+class PDFFileParams(BaseModel):
+    file_path: str
+    max_pages: Optional[int] = Field(default=None, ge=1, le=1000)
+
+    @field_validator("file_path")
+    @classmethod
+    def _check_path(cls, value: str) -> str:
+        path = Path(value)
+        if not path.is_absolute():
+            path = ROOT / path
+        path = path.resolve()
+        if path.suffix.lower() != ".pdf" or not path.is_file():
+            raise ValueError("Fichier PDF introuvable")
+        if not any(path.is_relative_to(root) for root in ALLOWED_DATA_ROOTS):
+            raise ValueError("Chemin hors dossier autorisé")
+        return str(path)
+
+
+ALLOWED_MCP = {
+    ("pdf", "extract_text"): PDFFileParams,
+    ("pdf", "extract_tables"): PDFFileParams,
+    ("pdf", "health"): None,
+    ("database", "list_projects"): None,
+}
 
 app = FastAPI(title="BTP AI Suite API", version="1.0.0")
 
@@ -115,39 +151,61 @@ async def health():
 
 @app.post("/api/mcp/execute")
 async def execute_mcp_command(command: MCPCommand):
+    key = (command.server, command.method)
+    if key not in ALLOWED_MCP:
+        return JSONResponse(
+            status_code=400,
+            content={"success": False, "error": "Commande non autorisée"},
+        )
+
+    model = ALLOWED_MCP[key]
+    try:
+        params = model(**(command.params or {})).model_dump() if model else {}
+    except ValidationError as exc:
+        return JSONResponse(status_code=400, content={"success": False, "error": str(exc)})
+
     try:
         if command.server == "pdf":
             from src.mcp.pdf_mcp import PDFMCPClient
+
             client = PDFMCPClient()
-            method = getattr(client, command.method)
-            result = method(**(command.params or {}))
+            if key == ("pdf", "health"):
+                result = client.health()
+            elif key == ("pdf", "extract_text"):
+                result = client.extract_text(**params)
+            else:
+                result = client.extract_tables(**params)
             return {"success": True, "result": result}
-        elif command.server == "database":
-            from src.core.database import init_db, ProjectRepository, _connect
-            from pathlib import Path
-            init_db(Path("data/btp.db"))
-            conn = _connect(Path("data/btp.db"))
-            if command.method == "list_projects":
-                repo = ProjectRepository(conn)
-                return {"success": True, "result": repo.list_all()}
-            return {"success": False, "error": "Méthode non implémentée"}
-        else:
-            return {"success": False, "error": f"Serveur '{command.server}' non supporté"}
+
+        from src.core.database import init_db, ProjectRepository, _connect
+
+        init_db(DB_PATH)
+        conn = _connect(DB_PATH)
+        try:
+            return {"success": True, "result": ProjectRepository(conn).list_all()}
+        finally:
+            conn.close()
     except Exception as exc:
-        return {"success": False, "error": str(exc)}
+        return JSONResponse(status_code=500, content={"success": False, "error": str(exc)})
 
 
 @app.post("/api/chat")
 async def chat(message: ChatMessage):
+    if not message.message.strip():
+        return JSONResponse(
+            status_code=400,
+            content={"success": False, "error": "Message vide"},
+        )
     try:
-        from src.ui.btpaisuite.services import services
-        from src.ui.btpaisuite.ai_assistant import AIAssistantPage
+        from src.core.assistant_answers import AssistantUnavailable, answer_message
 
-        page = AIAssistantPage(None)
-        response = page.process_message(message.message)
-        return {"success": True, "response": response}
+        return {"success": True, "response": answer_message(message.message)}
+    except ValueError as exc:
+        return JSONResponse(status_code=400, content={"success": False, "error": str(exc)})
+    except AssistantUnavailable as exc:
+        return JSONResponse(status_code=503, content={"success": False, "error": str(exc)})
     except Exception as exc:
-        return {"success": True, "response": f"Erreur: {exc}"}
+        return JSONResponse(status_code=500, content={"success": False, "error": str(exc)})
 
 
 @app.websocket("/ws/orchestrator")

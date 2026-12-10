@@ -74,7 +74,7 @@ export default function LoginPage() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="ex: ceo@btp-suite.ma"
+              placeholder="ex: ceo@civex.ma"
               className="flex h-10 w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
               required
             />
@@ -102,13 +102,12 @@ export default function LoginPage() {
         </form>
 
         <div className="rounded-md border border-border bg-surface-elevated p-3 text-xs text-muted-foreground">
-          <p className="font-semibold">Comptes de démo :</p>
-          <p>CEO: ceo@btp-suite.ma</p>
-          <p>CDP: cdp@btp-suite.ma</p>
-          <p>Ingénieur: ingenieur@btp-suite.ma</p>
-          <p>Technicien: technicien@btp-suite.ma</p>
-          <p>Service Marché: marche@btp-suite.ma</p>
-          <p>Mot de passe: quelconque</p>
+          <p className="font-semibold">Comptes de démonstration (serveur) :</p>
+          <p>CEO : ceo@civex.ma / CeoPass123!</p>
+          <p>CDP : cdp@civex.ma / CdpPass123!</p>
+          <p>Ingénieur : ingenieur@civex.ma / IngPass123!</p>
+          <p>Technicien : technicien@civex.ma / TechPass123!</p>
+          <p>Marchés : marches@civex.ma / MarchePass123!</p>
         </div>
       </div>
     </div>

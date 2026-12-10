@@ -12,6 +12,9 @@ d'acceptation : « Tests d'accès interdit réussis pour les 5 rôles ».
 | `python -m pytest -q` | **69 passed** (51 + 18 nouveaux) |
 | `python -m backend.app.seed` | Base `civex` + 9 tables + comptes créés |
 | Authentification / RBAC | 18 tests dédiés (voir `tests/test_auth_rbac.py`) |
+| `npx tsc --noEmit` / `npm run lint` | **0 erreur / 0 warning** |
+| `npm run test:e2e` | **16 passed** (dont 3 tests de connexion serveur) |
+| Smoke live (base `civex`) | CEO 200 ; technicien 403 sur appel d'offres, 200 sur topographie ; sans session 401 |
 
 ## Base de données
 
@@ -71,15 +74,22 @@ d'acceptation : « Tests d'accès interdit réussis pour les 5 rôles ».
 > Démonstration locale uniquement : changer ces mots de passe et désactiver le
 > seed en production.
 
-## Ce qui reste à faire (suite de la phase 1)
+## Frontend branché sur le serveur
 
-- **Brancher le frontend sur l'authentification serveur** : le login React doit
-  appeler `/api/auth/login` (cookies `credentials: "include"`), l'`AuthGuard`
-  vérifier `/api/auth/me`, et les pages ne plus se fier au `btp_user` client.
-  En attendant, le front garde son mode local ; l'API est, elle, déjà protégée.
+- `web/lib/auth-context.tsx` : `GET /api/auth/me`, `POST /api/auth/login`,
+  `POST /api/auth/logout`, tous avec `credentials: "include"`.
+- Plus aucun `btp_user` en `sessionStorage` : l'état client est dérivé du
+  cookie HttpOnly côté serveur.
+- `AuthGuard` redirige vers `/login` tant que `/me` ne renvoie pas 200.
+- Tests : `web/tests/auth.spec.ts` (accès non authentifié → `/login`,
+  connexion réussie → `/dashboard`, identifiants refusés → message).
+
+## Ce qui reste à faire (phases suivantes)
+
 - Règle de visibilité par tâche/dépendance (lecture seule si la tâche dépend
   d'une étape) — aujourd'hui : matrice + appartenance + écriture par tâche.
-- Cookie `Secure` derrière HTTPS ; PostGIS et pgvector (géométrie/RAG) en
-  phases ultérieures.
+- Cookie `Secure` derrière HTTPS ; PostGIS et pgvector (géométrie/RAG).
 - Rotation/expiration des sessions et journalisation d'audit étendue aux
   refus d'accès.
+- Câbler les pages métier (workflow, documents, notifications) sur les
+  endpoints protégés plutôt que sur les données locales.

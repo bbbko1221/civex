@@ -1,7 +1,9 @@
 "use client";
 
 import {createContext, useContext, useEffect, useState} from "react";
-import type {User} from "@/lib/auth";
+import type {User, UserRole} from "@/lib/auth";
+
+const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
 interface AuthContextValue {
   user: User | null;
@@ -12,54 +14,67 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function toUser(raw: Record<string, unknown>): User {
+  const name = String(raw.name ?? raw.email ?? "?");
+  return {
+    id: String(raw.id ?? ""),
+    email: String(raw.email ?? ""),
+    name,
+    role: raw.role as UserRole,
+    avatar: name.slice(0, 2).toUpperCase(),
+  };
+}
+
 export function AuthProvider({children}: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  // La session est portée par un cookie HttpOnly côté serveur : l'état client
+  // est toujours dérivé de GET /api/auth/me, jamais d'un stockage navigateur.
   useEffect(() => {
-    const stored = sessionStorage.getItem("btp_user");
-    if (stored) {
+    let cancelled = false;
+    (async () => {
       try {
-        setUser(JSON.parse(stored));
+        const response = await fetch(`${API_URL}/api/auth/me`, {credentials: "include"});
+        if (!cancelled && response.ok) {
+          setUser(toUser(await response.json()));
+        }
       } catch {
-        sessionStorage.removeItem("btp_user");
+        // Backend indisponible : aucune session.
+      } finally {
+        if (!cancelled) setIsLoading(false);
       }
-    }
-    setIsLoading(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const login = async (email: string, password: string): Promise<User> => {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-
-    const normalized = email.toLowerCase();
-    const role = normalized.includes("ceo")
-      ? "ceo"
-      : normalized.includes("cdp")
-        ? "cdp"
-        : normalized.includes("ingenieur")
-          ? "ingenieur"
-          : normalized.includes("technicien")
-            ? "technicien"
-            : normalized.includes("marche") || normalized.includes("marché") || normalized.includes("service")
-              ? "service_marche"
-              : "technicien";
-
-    const user: User = {
-      id: "1",
-      email,
-      name: email.split("@")[0],
-      role,
-      avatar: email.substring(0, 2).toUpperCase(),
-    };
-
-    setUser(user);
-    sessionStorage.setItem("btp_user", JSON.stringify(user));
-    return user;
+    const response = await fetch(`${API_URL}/api/auth/login`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      credentials: "include",
+      body: JSON.stringify({email, password}),
+    });
+    if (!response.ok) {
+      throw new Error(
+        response.status === 401 ? "Identifiants invalides" : "Connexion impossible",
+      );
+    }
+    const authenticated = toUser(await response.json());
+    setUser(authenticated);
+    return authenticated;
   };
 
   const logout = () => {
+    void fetch(`${API_URL}/api/auth/logout`, {
+      method: "POST",
+      credentials: "include",
+    }).catch(() => {
+      // La déconnexion locale reste valable même si le serveur est injoignable.
+    });
     setUser(null);
-    sessionStorage.removeItem("btp_user");
   };
 
   return (

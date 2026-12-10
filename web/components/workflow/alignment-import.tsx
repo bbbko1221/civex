@@ -109,14 +109,29 @@ export function AlignmentImport() {
         </p>
       ) : (
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
+          <div
+            onClick={() => inputRef.current?.click()}
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault();
+              const dropped = event.dataTransfer.files?.[0] ?? null;
+              if (dropped) setFile(dropped);
+            }}
+            className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border bg-surface-elevated px-4 py-5 text-center text-xs text-muted-foreground transition-colors hover:border-primary/60"
+          >
+            <Upload className="h-5 w-5 text-primary"/>
+            <span className="font-medium text-foreground">Choisir un fichier de l&apos;ordinateur</span>
+            <span>ou glisser-déposer ici</span>
+            {file && (
+              <span data-testid="alignment-filename" className="mt-1 font-medium text-success">{file.name}</span>
+            )}
             <input
               ref={inputRef}
               type="file"
               data-testid="alignment-file"
               accept=".landxml,.xml,.dxf,.kml,.kmz,.geojson,.json,.gpx,.csv,.txt"
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-              className="text-xs text-muted-foreground"
+              className="hidden"
             />
           </div>
 

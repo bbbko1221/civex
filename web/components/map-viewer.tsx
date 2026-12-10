@@ -1,12 +1,13 @@
 "use client";
 
-import {useEffect, useRef, useMemo} from "react";
-import {MapContainer, TileLayer, useMap} from "react-leaflet";
+import {useEffect, useMemo, useRef} from "react";
+import {MapContainer, TileLayer, Polyline, CircleMarker, Tooltip, useMap} from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import {Canvas, useFrame} from "@react-three/fiber";
-import {OrbitControls, Grid} from "@react-three/drei";
+import {OrbitControls, Grid, Line} from "@react-three/drei";
 import * as THREE from "three";
 import dynamic from "next/dynamic";
+import {useProjectGeometry, type ProjectGeometry} from "@/lib/use-project-geometry";
 
 const CesiumViewer = dynamic(() => import("@/components/map-viewer-cesium").then((mod) => mod.CesiumViewer), {
   ssr: false,
@@ -17,11 +18,21 @@ const CesiumViewer = dynamic(() => import("@/components/map-viewer-cesium").then
   ),
 });
 
-function MapController() {
+function FitBounds({geometry}: {geometry: ProjectGeometry}) {
   const map = useMap();
   useEffect(() => {
-    map.setView([29.40, -10.14], 14);
-  }, [map]);
+    const coords = [
+      ...geometry.points.map((point) => [point.lat, point.lon] as [number, number]),
+      ...geometry.routes.flatMap((route) => route.coords),
+    ];
+    if (!coords.length) return;
+    const lats = coords.map((c) => c[0]);
+    const lons = coords.map((c) => c[1]);
+    map.fitBounds(
+      [[Math.min(...lats), Math.min(...lons)], [Math.max(...lats), Math.max(...lons)]],
+      {padding: [30, 30], maxZoom: 16},
+    );
+  }, [geometry, map]);
   return null;
 }
 
@@ -29,7 +40,7 @@ function TerrainMesh() {
   const meshRef = useRef<THREE.Mesh>(null);
   const materialRef = useRef<THREE.MeshStandardMaterial>(null);
   const geometry = useMemo(() => {
-    const geo = new THREE.PlaneGeometry(18, 18, 180, 180);
+    const geo = new THREE.PlaneGeometry(18, 18, 120, 120);
     const positions = geo.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < positions.count; i++) {
       const x = positions.getX(i);
@@ -37,10 +48,9 @@ function TerrainMesh() {
       const nx = x / 9;
       const ny = y / 9;
       const z =
-        0.75 * Math.exp(-((nx * nx + ny * ny) / 1.4)) * Math.cos(1.3 * nx + 0.8 * ny) +
-        0.28 * Math.sin(2.3 * nx + 1.3 * ny) +
-        0.22 * Math.sin(3.2 * nx - 2.4 * ny) +
-        0.12 * Math.cos(5.3 * nx + 4.1 * ny);
+        0.45 * Math.exp(-((nx * nx + ny * ny) / 1.4)) * Math.cos(1.3 * nx + 0.8 * ny) +
+        0.18 * Math.sin(2.3 * nx + 1.3 * ny) +
+        0.12 * Math.cos(3.2 * nx - 2.4 * ny);
       positions.setZ(i, z);
     }
     geo.computeVertexNormals();
@@ -50,20 +60,44 @@ function TerrainMesh() {
   useFrame((state) => {
     if (!materialRef.current) return;
     const t = state.clock.elapsedTime;
-    materialRef.current.roughness = THREE.MathUtils.lerp(0.45, 0.8, (Math.sin(t * 0.12) + 1) / 2);
+    materialRef.current.roughness = THREE.MathUtils.lerp(0.55, 0.85, (Math.sin(t * 0.12) + 1) / 2);
   });
 
   return (
-    <mesh ref={meshRef} geometry={geometry} rotation-x={-Math.PI / 2.2} receiveShadow={true} castShadow={true}>
-      <meshStandardMaterial
-        ref={materialRef}
-        color="#1E6B5A"
-        emissive="#0C2B22"
-        roughness={0.65}
-        metalness={0.12}
-      />
+    <mesh ref={meshRef} geometry={geometry} rotation-x={-Math.PI / 2.2} position={[0, -0.6, 0]} receiveShadow>
+      <meshStandardMaterial ref={materialRef} color="#16324A" emissive="#0A1B2A" roughness={0.8} metalness={0.05}/>
     </mesh>
   );
+}
+
+function build3D(geometry: ProjectGeometry) {
+  const all = [
+    ...geometry.points.map((point) => [point.lat, point.lon] as [number, number]),
+    ...geometry.routes.flatMap((route) => route.coords),
+  ];
+  if (!all.length) return {routes: [] as [number, number, number][][], points: [] as [number, number, number][]};
+
+  const avgLat = all.reduce((sum, c) => sum + c[0], 0) / all.length;
+  const avgLon = all.reduce((sum, c) => sum + c[1], 0) / all.length;
+  const mPerLat = 111320;
+  const mPerLon = 111320 * Math.cos((avgLat * Math.PI) / 180);
+
+  let maxAbs = 0;
+  const project = (lat: number, lon: number): [number, number] => {
+    const x = (lon - avgLon) * mPerLon;
+    const z = (lat - avgLat) * mPerLat;
+    maxAbs = Math.max(maxAbs, Math.abs(x), Math.abs(z));
+    return [x, z];
+  };
+
+  const rawRoutes = geometry.routes.map((route) => route.coords.map((c) => project(c[0], c[1])));
+  const rawPoints = geometry.points.map((point) => project(point.lat, point.lon));
+  const scale = maxAbs > 0 ? 8.5 / maxAbs : 1;
+
+  return {
+    routes: rawRoutes.map((route) => route.map(([x, z]) => [x * scale, 2.3, z * scale] as [number, number, number])),
+    points: rawPoints.map(([x, z]) => [x * scale, 2.3, z * scale] as [number, number, number]),
+  };
 }
 
 type MapViewerProps = {
@@ -78,9 +112,10 @@ type MapViewerProps = {
 
 export function MapViewer({projectName, projectId, apiBaseUrl, isDemo = false, mode = "split", onReady, onError}: MapViewerProps) {
   const isDemoProject = Boolean(isDemo);
+  const geometry = useProjectGeometry(projectId, apiBaseUrl);
+  const geo3d = useMemo(() => build3D(geometry), [geometry]);
+  const hasGeometry = geometry.routes.length > 0 || geometry.points.length > 0;
 
-  // Aucune géométrie projet codée en dur : les vues 2D/3D n'affichent que le
-  // fond cartographique / un repère schématique, jamais de faux tracé.
   const cesiumProps = useMemo(() => ({
     projectId,
     apiBaseUrl,
@@ -88,48 +123,76 @@ export function MapViewer({projectName, projectId, apiBaseUrl, isDemo = false, m
     terrainAssetId: 1,
   }), [projectId, apiBaseUrl, isDemo]);
 
+  const EmptyNotice = ({label}: {label: string}) => (
+    <div className="pointer-events-none absolute inset-x-2 top-2 z-10 rounded-md border border-border bg-surface/90 px-2 py-1 text-[10px] text-muted-foreground">
+      {label}
+    </div>
+  );
+
   const render2D = () => (
-    <div className="h-full w-full overflow-hidden">
-      <MapContainer
-        center={[29.40, -10.14]}
-        zoom={14}
-        zoomControl={false}
-        attributionControl={false}
-        className="h-full w-full"
-      >
+    <div
+      className="relative h-full w-full overflow-hidden"
+      data-testid="map-2d"
+      data-routes={geometry.routes.length}
+      data-points={geometry.points.length}
+    >
+      <MapContainer center={[29.4, -10.14]} zoom={13} zoomControl={false} attributionControl={false} className="h-full w-full">
         <TileLayer
           url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
           maxZoom={19}
         />
-        <MapController/>
+        <FitBounds geometry={geometry}/>
+        {geometry.routes.map((route, index) => (
+          <Polyline key={`r-${index}`} positions={route.coords} pathOptions={{color: "#35D0E0", weight: 4}}/>
+        ))}
+        {geometry.points.map((point, index) => (
+          <CircleMarker
+            key={`p-${index}`}
+            center={[point.lat, point.lon]}
+            radius={5}
+            pathOptions={{color: "#0B1B2B", weight: 2, fillColor: "#60A5FA", fillOpacity: 1}}
+          >
+            {point.label ? <Tooltip>{point.label}</Tooltip> : null}
+          </CircleMarker>
+        ))}
       </MapContainer>
-      {isDemoProject && (
-        <div className="pointer-events-none absolute bottom-2 left-2 z-10 rounded-md border border-border bg-surface/90 px-2 py-1 text-[10px] text-warning">
-          Données de démonstration — non réelles · aucune géométrie projet
-        </div>
+      {!hasGeometry && (
+        <EmptyNotice label={isDemoProject ? "Démonstration — aucune géométrie projet" : "Aucune donnée cartographique disponible pour ce projet"}/>
       )}
+      {hasGeometry && isDemoProject && <EmptyNotice label="Démonstration — données de test du projet 1"/>}
     </div>
   );
 
   const render3D = () => (
-    <div className="h-full w-full overflow-hidden bg-background">
-      <Canvas className="h-full w-full" camera={{position: [7, 9, 16], fov: 38}} shadows="soft">
-        <color attach="background" args={["#0B0F17"]}/>
-        <fog attach="fog" args={["#0B0F17", 14, 42]}/>
-        <ambientLight intensity={0.5} color="#8BA8C7"/>
-        <directionalLight position={[16, 20, 10]} intensity={1.4} color="#FFEDD1" castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-far={60} shadow-camera-left={-18} shadow-camera-right={18} shadow-camera-top={18} shadow-camera-bottom={-18}/>
-        <directionalLight position={[-12, 7, -14]} intensity={0.35} color="#7EA8C7"/>
-        <pointLight position={[0, 5, 0]} intensity={1.1} color="#60A5FA" distance={14} decay={2}/>
+    <div
+      className="relative h-full w-full overflow-hidden bg-background"
+      data-testid="map-3d"
+      data-routes={geo3d.routes.length}
+      data-points={geo3d.points.length}
+    >
+      <Canvas className="h-full w-full" camera={{position: [10, 11, 14], fov: 40}} shadows="soft">
+        <color attach="background" args={["#0B1B2B"]}/>
+        <fog attach="fog" args={["#0B1B2B", 22, 55]}/>
+        <ambientLight intensity={0.6} color="#8BA8C7"/>
+        <directionalLight position={[16, 20, 10]} intensity={1.3} color="#FFEDD1"/>
+        <pointLight position={[0, 6, 0]} intensity={0.9} color="#60A5FA" distance={18} decay={2}/>
         <TerrainMesh/>
-        <OrbitControls enablePan={true} enableZoom={true} enableRotate={true} minDistance={3} maxDistance={40} target={[0, 0.7, 4]}/>
-        <Grid args={[28, 28]} cellSize={0.5} cellColor="#232D42" sectionSize={2} sectionColor="#2A3650" fadeDistance={28}/>
-        <axesHelper args={[0.0001]}/>
+        {geo3d.routes.map((route, index) => (
+          <Line key={`line-${index}`} points={route} color="#35D0E0" lineWidth={3}/>
+        ))}
+        {geo3d.points.map((position, index) => (
+          <mesh key={`point-${index}`} position={position}>
+            <sphereGeometry args={[0.1, 12, 12]}/>
+            <meshStandardMaterial color="#60A5FA" emissive="#1D4ED8" emissiveIntensity={0.5}/>
+          </mesh>
+        ))}
+        <OrbitControls enablePan={true} enableZoom={true} enableRotate={true} minDistance={4} maxDistance={45} target={[0, 1.4, 0]}/>
+        <Grid args={[30, 30]} cellSize={0.5} cellColor="#1E3550" sectionSize={2} sectionColor="#2A4A6B" fadeDistance={32}/>
       </Canvas>
-      {isDemoProject && (
-        <div className="pointer-events-none absolute bottom-2 left-2 z-10 rounded-md border border-border bg-surface/90 px-2 py-1 text-[10px] text-warning">
-          Visualisation schématique — données de démonstration non réelles
-        </div>
+      {!hasGeometry && (
+        <EmptyNotice label={isDemoProject ? "Démonstration — aucune géométrie projet" : "Aucune donnée cartographique disponible pour ce projet"}/>
       )}
+      {hasGeometry && isDemoProject && <EmptyNotice label="Démonstration — données de test du projet 1"/>}
     </div>
   );
 

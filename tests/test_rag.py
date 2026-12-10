@@ -39,6 +39,12 @@ def prepared_db():
 
 
 @pytest.fixture(autouse=True)
+def no_llm(monkeypatch):
+    """Tests déterministes et hors ligne : force le mode extractif."""
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def clean_rag():
     db = get_session_factory()()
     try:

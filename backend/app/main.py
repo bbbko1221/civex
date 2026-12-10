@@ -23,6 +23,24 @@ sys.path.insert(0, str(ROOT))
 
 DB_PATH = ROOT / "data" / "btp.db"
 
+
+def _load_env_file(path: Path) -> None:
+    """Charge config/.env (sans écraser les variables déjà définies)."""
+    if not path.is_file():
+        return
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
+_load_env_file(ROOT / "config" / ".env")
+
 # Liste blanche des outils MCP : aucun appel dynamique de méthode fourni par le client.
 ALLOWED_DATA_ROOTS = tuple(
     Path(p).resolve()

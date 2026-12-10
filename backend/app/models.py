@@ -131,3 +131,73 @@ class AuditLog(Base):
     result: Mapped[str] = mapped_column(String(32))
     detail: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Requirement(Base):
+    """Exigence d'une étape : un document attendu (bloquant ou non)."""
+
+    __tablename__ = "requirements"
+    __table_args__ = (UniqueConstraint("step_key", "key", name="uq_step_requirement"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    step_key: Mapped[str] = mapped_column(String(64), index=True)
+    key: Mapped[str] = mapped_column(String(64))
+    label: Mapped[str] = mapped_column(String(255))
+    blocking: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    kind: Mapped[str] = mapped_column(String(32), default="document")
+
+
+class Document(Base):
+    """Pièce courante fournie pour une exigence d'un projet."""
+
+    __tablename__ = "documents"
+    __table_args__ = (
+        UniqueConstraint("project_id", "step_key", "requirement_key", name="uq_project_document"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    step_key: Mapped[str] = mapped_column(String(64))
+    requirement_key: Mapped[str] = mapped_column(String(64))
+    filename: Mapped[str] = mapped_column(String(255))
+    status: Mapped[str] = mapped_column(String(32), default="received")
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    uploaded_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class DocumentVersion(Base):
+    """Historique des versions d'une pièce."""
+
+    __tablename__ = "document_versions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
+    version: Mapped[int] = mapped_column(Integer)
+    filename: Mapped[str] = mapped_column(String(255))
+    status: Mapped[str] = mapped_column(String(32))
+    uploaded_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Notification(Base):
+    """Alerte d'élément manquant, ouverte puis fermée quand la pièce est fournie.
+
+    L'unicité de l'alerte ouverte est garantie par le moteur (`_open_notification`),
+    pas par une contrainte incluant le statut (qui empêcherait plusieurs
+    fermetures successives).
+    """
+
+    __tablename__ = "notifications"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    step_key: Mapped[str] = mapped_column(String(64))
+    requirement_key: Mapped[str] = mapped_column(String(64))
+    reason: Mapped[str] = mapped_column(String(255))
+    severity: Mapped[str] = mapped_column(String(16), default="blocking")
+    status: Mapped[str] = mapped_column(String(16), default="open")
+    responsible_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

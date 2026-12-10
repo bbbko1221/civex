@@ -6,7 +6,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 1 : 0,
+  // 1 retry absorbe la compilation à froid du serveur de dev au premier passage.
+  retries: 1,
   reporter: [["list"]],
   use: {
     baseURL: "http://localhost:3000",

@@ -80,10 +80,12 @@ app.add_middleware(
 
 from .routes_auth import router as auth_router  # noqa: E402
 from .routes_projects import router as projects_router  # noqa: E402
+from .routes_workflow import router as workflow_router  # noqa: E402
 
-# Authentification et RBAC serveur (phase 1).
+# Authentification et RBAC serveur (phase 1) + workflow/documents (phase 3).
 app.include_router(auth_router)
 app.include_router(projects_router)
+app.include_router(workflow_router)
 
 
 def _get_db() -> sqlite3.Connection:

@@ -7,6 +7,7 @@ import {Badge} from "@/components/ui/badge";
 import {Button} from "@/components/ui/button";
 import {useProject} from "@/components/providers/project-provider";
 import {CreateProjectModal} from "@/components/projects/create-project-modal";
+import {NotificationsBell} from "@/components/layout/notifications-bell";
 import {useAuth} from "@/lib/auth-context";
 import {roleLabels} from "@/lib/rbac";
 import {useSettings} from "@/lib/settings-context";
@@ -114,6 +115,8 @@ export function Header() {
             </p>
           )}
         </div>
+
+        <NotificationsBell />
 
         <Button
           variant="ghost"

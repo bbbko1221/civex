@@ -1,7 +1,8 @@
-"""Crée la base, les tables et un jeu de données de démonstration pour la phase 1.
+"""Crée la base, les tables et un jeu de données de démonstration.
 
 Usage : python -m backend.app.seed
-Idempotent : ne recrée rien si le compte CEO existe déjà.
+Idempotent : les comptes/projets ne sont créés qu'une fois, mais les exigences
+documentaires (phase 3) sont toujours complétées si elles manquent.
 """
 from __future__ import annotations
 
@@ -9,7 +10,7 @@ import psycopg2
 from sqlalchemy.engine.url import make_url
 
 from .db import create_all, database_url, get_session_factory
-from .models import Project, ProjectMember, Step, Task, Team, User
+from .models import Project, ProjectMember, Requirement, Step, Task, Team, User
 from .security import hash_password
 
 STEPS = [
@@ -23,6 +24,22 @@ STEPS = [
     ("appel_d_offres", 8, "Appel d'offres", "Service Marché"),
     ("execution_suivi", 9, "Exécution et suivi", "Service Infra"),
     ("reception_cloture", 10, "Réception et clôture", "Direction"),
+]
+
+# (step_key, key, label, blocking)
+REQUIREMENTS = [
+    ("etudes_preliminaires", "note_cadrage", "Note de cadrage", True),
+    ("etudes_preliminaires", "fiche_besoin", "Fiche de besoin", False),
+    ("topographie", "leve_topo", "Levé topographique", True),
+    ("topographie", "points_topo", "Points topographiques (CSV)", False),
+    ("trace_en_plan", "trace_plan", "Tracé en plan (DWG/DXF)", True),
+    ("profil_en_long", "profil_long", "Profil en long", True),
+    ("profil_en_travers", "profil_travers", "Profil en travers", True),
+    ("cubatures_metres", "metres", "Métré / cubatures", True),
+    ("estimation_devis", "bpde", "BPDE estimatif", True),
+    ("appel_d_offres", "dao", "Dossier d'appel d'offres", True),
+    ("execution_suivi", "attachements", "Attachements", False),
+    ("reception_cloture", "pv_reception", "PV de réception", True),
 ]
 
 DEMO_USERS = [
@@ -60,76 +77,87 @@ def ensure_postgres_database() -> None:
         conn.close()
 
 
+def _seed_demo_users(db) -> None:
+    teams = {
+        kind: Team(name=name, kind=kind)
+        for kind, name in [
+            ("direction", "Direction"),
+            ("infra", "Service Infra"),
+            ("etudes", "Service Études"),
+            ("marches", "Service Marché"),
+        ]
+    }
+    db.add_all(teams.values())
+    db.flush()
+
+    users: dict[str, User] = {}
+    for email, name, role, password in DEMO_USERS:
+        user = User(email=email, name=name, role=role, password_hash=hash_password(password))
+        db.add(user)
+        users[role] = user
+    db.flush()
+
+    project = Project(name="RN12 Test", location="Sidi Ifni", status="active")
+    other = Project(name="Projet non membre", location="Ailleurs", status="active")
+    db.add_all([project, other])
+    db.flush()
+
+    team_by_role = {
+        "ceo": teams["direction"],
+        "cdp": teams["infra"],
+        "ingenieur": teams["etudes"],
+        "technicien": teams["infra"],
+        "service_marche": teams["marches"],
+    }
+    for role in ("cdp", "ingenieur", "technicien", "service_marche"):
+        db.add(
+            ProjectMember(
+                project_id=project.id,
+                user_id=users[role].id,
+                team_id=team_by_role[role].id,
+            )
+        )
+
+    step_rows: dict[str, Step] = {}
+    for key, position, title, service in STEPS:
+        step = Step(project_id=project.id, key=key, position=position, title=title, service=service)
+        db.add(step)
+        step_rows[key] = step
+    db.flush()
+
+    # Une tâche assignée dans les étapes « M » pour permettre l'écriture.
+    db.add_all(
+        [
+            Task(project_id=project.id, step_id=step_rows["trace_en_plan"].id,
+                 title="Définir le tracé", assignee_id=users["ingenieur"].id),
+            Task(project_id=project.id, step_id=step_rows["topographie"].id,
+                 title="Importer le levé", assignee_id=users["technicien"].id),
+            Task(project_id=project.id, step_id=step_rows["appel_d_offres"].id,
+                 title="Préparer le DAO", assignee_id=users["service_marche"].id),
+        ]
+    )
+    db.commit()
+    print("Données de démonstration créées (2 projets, 5 comptes).")
+
+
+def _ensure_requirements(db) -> None:
+    existing = {(row.step_key, row.key) for row in db.query(Requirement).all()}
+    for step_key, key, label, blocking in REQUIREMENTS:
+        if (step_key, key) not in existing:
+            db.add(Requirement(step_key=step_key, key=key, label=label, blocking=blocking))
+
+
 def seed() -> None:
     ensure_postgres_database()
     create_all()
 
     db = get_session_factory()()
     try:
-        if db.query(User).filter(User.email == DEMO_USERS[0][0]).first() is not None:
-            print("Données déjà présentes : rien à faire.")
-            return
-
-        teams = {
-            kind: Team(name=name, kind=kind)
-            for kind, name in [
-                ("direction", "Direction"),
-                ("infra", "Service Infra"),
-                ("etudes", "Service Études"),
-                ("marches", "Service Marché"),
-            ]
-        }
-        db.add_all(teams.values())
-        db.flush()
-
-        users: dict[str, User] = {}
-        for email, name, role, password in DEMO_USERS:
-            user = User(email=email, name=name, role=role, password_hash=hash_password(password))
-            db.add(user)
-            users[role] = user
-        db.flush()
-
-        project = Project(name="RN12 Test", location="Sidi Ifni", status="active")
-        other = Project(name="Projet non membre", location="Ailleurs", status="active")
-        db.add_all([project, other])
-        db.flush()
-
-        team_by_role = {
-            "ceo": teams["direction"],
-            "cdp": teams["infra"],
-            "ingenieur": teams["etudes"],
-            "technicien": teams["infra"],
-            "service_marche": teams["marches"],
-        }
-        for role in ("cdp", "ingenieur", "technicien", "service_marche"):
-            db.add(
-                ProjectMember(
-                    project_id=project.id,
-                    user_id=users[role].id,
-                    team_id=team_by_role[role].id,
-                )
-            )
-
-        step_rows: dict[str, Step] = {}
-        for key, position, title, service in STEPS:
-            step = Step(project_id=project.id, key=key, position=position, title=title, service=service)
-            db.add(step)
-            step_rows[key] = step
-        db.flush()
-
-        # Une tâche assignée dans les étapes « M » pour permettre l'écriture.
-        db.add_all(
-            [
-                Task(project_id=project.id, step_id=step_rows["trace_en_plan"].id,
-                     title="Définir le tracé", assignee_id=users["ingenieur"].id),
-                Task(project_id=project.id, step_id=step_rows["topographie"].id,
-                     title="Importer le levé", assignee_id=users["technicien"].id),
-                Task(project_id=project.id, step_id=step_rows["appel_d_offres"].id,
-                     title="Préparer le DAO", assignee_id=users["service_marche"].id),
-            ]
-        )
+        if db.query(User).filter(User.email == DEMO_USERS[0][0]).first() is None:
+            _seed_demo_users(db)
+        _ensure_requirements(db)
         db.commit()
-        print("Données de démonstration créées (1 projet + 1 projet non membre).")
+        print("Exigences documentaires vérifiées.")
     finally:
         db.close()
 

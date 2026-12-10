@@ -17,7 +17,7 @@ export async function seedUser(page: Page, role = "ceo") {
 
 /** Ouvre le dashboard CEO et bascule en mode Cesium. Skip si le jeton est absent. */
 export async function openCesium(page: Page) {
-  await page.goto("/dashboard/ceo");
+  await page.goto("/dashboard/ceo", {waitUntil: "domcontentloaded"});
   const unavailable = page.getByTestId("cesium-unavailable");
   if (await unavailable.isVisible().catch(() => false)) {
     test.skip(true, "Jeton Cesium absent : etat 'Non disponible — jeton Cesium requis' attendu.");

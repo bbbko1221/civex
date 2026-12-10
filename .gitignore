@@ -36,5 +36,11 @@ web/playwright-report/
 data/*.db-wal
 data/*.db-shm
 
+# Sauvegardes PostgreSQL locales
+data/backups/
+
+# Rapports générés (BPDE, .POR RDM7)
+data/outputs/
+
 # Interface archivée et tests GUI (non maintenus, non collectés par pytest)
 legacy/tests/

@@ -1,7 +1,7 @@
 "use client";
 
 import {cn} from "@/lib/utils";
-import {Home, GitBranch, CheckCircle, Bot, Settings, ChevronRight, LogOut} from "lucide-react";
+import {Home, GitBranch, CheckCircle, Bot, Settings, ChevronRight, LogOut, Database} from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import {usePathname, useRouter} from "next/navigation";
@@ -15,6 +15,7 @@ const navItems = [
   {titleKey: "nav.projects", href: "/projets", icon: GitBranch, categoryKey: "nav.category.project", roles: ["ceo", "cdp", "ingenieur", "technicien", "service_marche"]},
   {titleKey: "nav.workflow", href: "/workflow", icon: GitBranch, categoryKey: "nav.category.workflow", roles: ["ceo", "cdp", "ingenieur", "technicien", "service_marche"]},
   {titleKey: "nav.validation", href: "/validation", icon: CheckCircle, categoryKey: "nav.category.workflow", roles: ["ceo", "cdp", "ingenieur", "technicien", "service_marche"]},
+  {titleKey: "nav.cner", href: "/cner", icon: Database, categoryKey: "nav.category.project", roles: ["ceo", "cdp", "ingenieur", "technicien", "service_marche"]},
   {titleKey: "nav.orchestrator", href: "/orchestrateur", icon: Bot, categoryKey: "nav.category.ai", roles: ["ceo", "cdp", "ingenieur", "technicien", "service_marche"]},
   {titleKey: "nav.settings", href: "/parametres", icon: Settings, categoryKey: "nav.category.settings", roles: ["ceo", "cdp", "ingenieur", "technicien", "service_marche"]},
 ];

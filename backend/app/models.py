@@ -152,6 +152,24 @@ class RagChunk(Base):
     content: Mapped[str] = mapped_column(Text)
 
 
+class TrafficRecord(Base):
+    """Trafic moyen journalier importé d'un recueil CNER (vérification humaine)."""
+
+    __tablename__ = "traffic_records"
+    __table_args__ = (
+        UniqueConstraint("year", "road", "section", name="uq_traffic_section"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    year: Mapped[int] = mapped_column(Integer)
+    road: Mapped[str] = mapped_column(String(64))
+    section: Mapped[str] = mapped_column(String(120))
+    tmg: Mapped[int] = mapped_column(Integer)
+    source: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class AuditLog(Base):
     __tablename__ = "audit_log"
 

@@ -9,6 +9,7 @@ import {useProject} from "@/components/providers/project-provider";
 import {useRouter} from "next/navigation";
 import {DocumentSlot} from "@/components/workflow/document-slot";
 import {AlignmentImport} from "@/components/workflow/alignment-import";
+import {BpdeCompare} from "@/components/workflow/bpde-compare";
 
 type ActionStatus = "not_started" | "in_progress" | "completed" | "verified";
 
@@ -847,6 +848,7 @@ export default function WorkflowStepPage({params}: { params: { slug: string } })
           </Card>
 
           {params.slug === "trace-en-plan" && <AlignmentImport />}
+          {params.slug === "appel-d-offres" && <BpdeCompare />}
 
           <div className="space-y-4">
             {actions.map((action) => {

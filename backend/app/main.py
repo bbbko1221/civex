@@ -82,12 +82,14 @@ from .routes_auth import router as auth_router  # noqa: E402
 from .routes_projects import router as projects_router  # noqa: E402
 from .routes_workflow import router as workflow_router  # noqa: E402
 from .routes_geo import router as geo_router  # noqa: E402
+from .routes_bpde import router as bpde_router  # noqa: E402
 
-# Auth/RBAC (phase 1), workflow/documents (phase 3), import du tracé (phase 4).
+# Auth/RBAC (phase 1), workflow (phase 3), tracé (phase 4), BPDE (phase 5).
 app.include_router(auth_router)
 app.include_router(projects_router)
 app.include_router(workflow_router)
 app.include_router(geo_router)
+app.include_router(bpde_router)
 
 
 def _get_db() -> sqlite3.Connection:

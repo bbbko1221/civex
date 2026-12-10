@@ -70,21 +70,23 @@ type MapViewerProps = {
   projectName?: string;
   projectId?: string | number | null;
   apiBaseUrl?: string;
+  isDemo?: boolean;
   mode?: "2d" | "3d" | "split" | "cesium";
   onReady?: () => void;
   onError?: (error: string) => void;
 };
 
-export function MapViewer({projectName, projectId, apiBaseUrl, mode = "split", onReady, onError}: MapViewerProps) {
-  const isDemoProject = projectId === null || projectId === undefined || !/^\d+$/.test(String(projectId));
+export function MapViewer({projectName, projectId, apiBaseUrl, isDemo = false, mode = "split", onReady, onError}: MapViewerProps) {
+  const isDemoProject = Boolean(isDemo);
 
   // Aucune géométrie projet codée en dur : les vues 2D/3D n'affichent que le
   // fond cartographique / un repère schématique, jamais de faux tracé.
   const cesiumProps = useMemo(() => ({
     projectId,
     apiBaseUrl,
+    isDemo,
     terrainAssetId: 1,
-  }), [projectId, apiBaseUrl]);
+  }), [projectId, apiBaseUrl, isDemo]);
 
   const render2D = () => (
     <div className="h-full w-full overflow-hidden">

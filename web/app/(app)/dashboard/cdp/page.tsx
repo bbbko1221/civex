@@ -114,7 +114,8 @@ export default function CDPDashboard() {
                     <MapViewer
                       key={currentProject.metadata.id}
                       projectName={currentProject.metadata.nom}
-                      projectId={currentProject.metadata.id}
+                      projectId={currentProject.metadata.sourceProjectId ?? currentProject.metadata.id}
+                      isDemo={currentProject.metadata.isDemo}
                       mode={viewMode}
                       onReady={() => {}}
                       onError={() => {}}

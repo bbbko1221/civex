@@ -58,13 +58,14 @@ const emptyProject = (data: {nom: string; reference: string; maitre_ouvrage: str
   notifications: [],
 });
 
-// Un seul projet de démonstration, explicitement fictif : aucune valeur
-// chiffrée n'est présentée comme un vrai marché public.
+// Un seul projet de démonstration. Il affiche les données de test du projet
+// 1 de la base (14 points topographiques + 1 tracé), toujours étiquetées
+// « démonstration ». Aucune valeur n'est présentée comme un marché réel.
 const demoProjects: Project[] = [
   {
     metadata: {
       id: "proj_demo_1",
-      nom: "Démonstration — données fictives (non réelles)",
+      nom: "Démonstration (projet de test 1)",
       reference: "DEMO",
       maitre_ouvrage: "Aucun (démonstration)",
       lieu: "Aucun (démonstration)",
@@ -73,6 +74,8 @@ const demoProjects: Project[] = [
       dateFinPrevue: "",
       statut: "draft",
       avancement: 0,
+      isDemo: true,
+      sourceProjectId: 1,
     },
     workflow: emptyWorkflow(),
     fichiers: [],
@@ -98,7 +101,13 @@ export function ProjectProvider({children}: { children: React.ReactNode }) {
       const storedId = sessionStorage.getItem(CURRENT_PROJECT_KEY);
 
       if (stored) {
-        const parsed = JSON.parse(stored) as Project[];
+        // Normalise le projet de démonstration : même restauré depuis une
+        // ancienne session, il reste relié au projet de test 1 de la base.
+        const parsed = (JSON.parse(stored) as Project[]).map((project) =>
+          project.metadata.id === "proj_demo_1"
+            ? {...project, metadata: {...project.metadata, isDemo: true, sourceProjectId: 1}}
+            : project,
+        );
         setProjects(parsed);
 
         if (storedId) {

@@ -105,6 +105,7 @@ type CesiumViewerProps = {
   projectName?: string;
   projectId?: string | number | null;
   apiBaseUrl?: string;
+  isDemo?: boolean;
   ionToken?: string;
   terrainAssetId?: number;
   onReady?: () => void;
@@ -161,6 +162,7 @@ function downloadCsv(filename: string, rows: Array<Record<string, any>>) {
 export function CesiumViewer({
   projectId,
   apiBaseUrl,
+  isDemo = false,
   ionToken: ionTokenProp,
   terrainAssetId = 1,
   onReady,
@@ -176,6 +178,8 @@ export function CesiumViewer({
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [activeTool, setActiveTool] = useState<ToolId>("navigate");
+  const activeToolRef = useRef<ToolId>("navigate");
+  activeToolRef.current = activeTool;
   const [projectDataState, setProjectDataState] = useState<"idle" | "loading" | "loaded" | "empty">("idle");
 
   // Callbacks stables : les dashboards passent des fonctions inline, qui ne
@@ -188,20 +192,63 @@ export function CesiumViewer({
   const [annotations, setAnnotations] = useState<Array<{id: string; text: string; position: {x: number; y: number}; entityId?: string}>>([]);
   const [profileData, setProfileData] = useState<Array<{distance: number; height: number}> | null>(null);
   const [altitudeCut, setAltitudeCut] = useState<Array<{distance: number; height: number}> | null>(null);
+  const [profileUnavailable, setProfileUnavailable] = useState(false);
+  const [altitudeUnavailable, setAltitudeUnavailable] = useState(false);
 
   const measurePointsRef = useRef<any[]>([]);
   const areaPointsRef = useRef<any[]>([]);
+  const profilePointsRef = useRef<any[]>([]);
   const altitudePointsRef = useRef<any[]>([]);
   const annotationSeqRef = useRef(0);
+  // Entités Cesium par outil : permet de remplacer un dessin au lieu de l'empiler.
+  const measureEntitiesRef = useRef<any[]>([]);
+  const areaEntitiesRef = useRef<any[]>([]);
+  const profileEntitiesRef = useRef<any[]>([]);
+  const altitudeEntitiesRef = useRef<any[]>([]);
+
+  const removeEntities = (v: any, entities: any[]) => {
+    if (!v || v.isDestroyed?.()) {
+      entities.length = 0;
+      return;
+    }
+    for (const entity of entities) {
+      try {
+        v.entities.remove(entity);
+      } catch {
+        // entité déjà retirée
+      }
+    }
+    entities.length = 0;
+  };
+
+  const clearDrawing = () => {
+    const v = viewerRef.current;
+    removeEntities(v, measureEntitiesRef.current);
+    removeEntities(v, areaEntitiesRef.current);
+    removeEntities(v, profileEntitiesRef.current);
+    removeEntities(v, altitudeEntitiesRef.current);
+    measurePointsRef.current = [];
+    areaPointsRef.current = [];
+    profilePointsRef.current = [];
+    altitudePointsRef.current = [];
+    setMeasurement(null);
+    setArea(null);
+    setProfileData(null);
+    setAltitudeCut(null);
+    setProfileUnavailable(false);
+    setAltitudeUnavailable(false);
+  };
 
   const hasToken = Boolean(ionTokenProp || getCesiumIonToken());
   const numericProjectId = projectId === null || projectId === undefined ? "" : String(projectId);
   const hasNumericProjectId = /^\d+$/.test(numericProjectId);
-  const isDemoProject = !hasNumericProjectId;
+  // « Démonstration » est un état explicite porté par le projet, jamais déduit
+  // d'un identifiant non numérique : un projet créé par l'utilisateur n'est pas une démo.
+  const isDemoProject = Boolean(isDemo);
 
   const addLabel = (Cesium: any, v: any, cartographic: any, text: string, color: string, pixelOffsetY = -16) => {
-    if (v.isDestroyed?.()) return;
-    v.entities.add({
+    if (v.isDestroyed?.()) return null;
+    return v.entities.add({
       position: Cesium.Cartesian3.fromDegrees(
         Cesium.Math.toDegrees(cartographic.longitude),
         Cesium.Math.toDegrees(cartographic.latitude),
@@ -220,36 +267,59 @@ export function CesiumViewer({
     });
   };
 
-  /** 101 points, MNT réel si disponible, interpolation linéaire sinon. */
-  const sampleProfile = async (Cesium: any, v: any, start: any, end: any): Promise<Array<{distance: number; height: number}>> => {
-    const startC = Cesium.Cartographic.fromCartesian(start);
-    const endC = Cesium.Cartographic.fromCartesian(end);
-    const count = 100;
+  const TERRAIN_SAMPLES_PER_SEGMENT = 32;
+
+  /**
+   * Profil le long de TOUS les segments cliqués. Retourne null si le terrain
+   * n'est pas disponible : on n'invente jamais une altitude par interpolation.
+   */
+  const samplePolyline = async (
+    Cesium: any,
+    v: any,
+    points: any[],
+  ): Promise<Array<{distance: number; height: number}> | null> => {
+    if (points.length < 2) return null;
+    if (!v.terrainProvider || typeof Cesium.sampleTerrainMostDetailed !== "function") return null;
+
     const samples: any[] = [];
-    for (let i = 0; i <= count; i++) {
-      const t = i / count;
-      samples.push(new Cesium.Cartographic(
-        startC.longitude + (endC.longitude - startC.longitude) * t,
-        startC.latitude + (endC.latitude - startC.latitude) * t,
-        startC.height + (endC.height - startC.height) * t,
-      ));
-    }
-
-    let resolved = samples;
-    try {
-      if (v.terrainProvider && typeof Cesium.sampleTerrainMostDetailed === "function") {
-        resolved = await Cesium.sampleTerrainMostDetailed(v.terrainProvider, samples);
+    for (let segment = 1; segment < points.length; segment += 1) {
+      const startC = Cesium.Cartographic.fromCartesian(points[segment - 1]);
+      const endC = Cesium.Cartographic.fromCartesian(points[segment]);
+      const firstIndex = segment === 1 ? 0 : 1; // ne pas dupliquer le point de jonction
+      for (let i = firstIndex; i <= TERRAIN_SAMPLES_PER_SEGMENT; i += 1) {
+        const t = i / TERRAIN_SAMPLES_PER_SEGMENT;
+        samples.push(new Cesium.Cartographic(
+          startC.longitude + (endC.longitude - startC.longitude) * t,
+          startC.latitude + (endC.latitude - startC.latitude) * t,
+          0,
+        ));
       }
-    } catch {
-      // Pas de MNT exploitable : on conserve l'interpolation linéaire.
     }
-    if (v.isDestroyed?.()) return [];
 
-    const total = Cesium.Cartesian3.distance(start, end);
-    return resolved.map((s: any, i: number) => ({
-      distance: total * (i / count),
-      height: Number.isFinite(s.height) ? s.height : startC.height + (endC.height - startC.height) * (i / count),
-    }));
+    let resolved: any[];
+    try {
+      resolved = await Cesium.sampleTerrainMostDetailed(v.terrainProvider, samples);
+    } catch {
+      return null;
+    }
+    if (v.isDestroyed?.()) return null;
+    if (!Array.isArray(resolved) || resolved.length !== samples.length) return null;
+    if (resolved.some((sample) => !Number.isFinite(sample?.height))) return null;
+
+    let distance = 0;
+    const result: Array<{distance: number; height: number}> = [];
+    for (let i = 0; i < resolved.length; i += 1) {
+      if (i > 0) {
+        const a = resolved[i - 1];
+        const b = resolved[i];
+        distance += Cesium.Cartesian3.distance(
+          Cesium.Cartesian3.fromRadians(a.longitude, a.latitude, a.height),
+          Cesium.Cartesian3.fromRadians(b.longitude, b.latitude, b.height),
+        );
+      }
+      result.push({distance, height: resolved[i].height});
+    }
+    return result;
   };
 
   const toolsRef = useRef<Record<ToolId, (v: any, Cesium: any, position: any) => void> | null>(null);
@@ -273,7 +343,7 @@ export function CesiumViewer({
         if (points.length < 2) return;
         const start = points[points.length - 2];
         const end = points[points.length - 1];
-        v.entities.add({
+        const line = v.entities.add({
           polyline: {
             positions: [start, end],
             width: 4,
@@ -283,10 +353,12 @@ export function CesiumViewer({
             }),
           },
         });
+        measureEntitiesRef.current.push(line);
         const total = points.slice(1).reduce((sum, p, i) => sum + Cesium.Cartesian3.distance(points[i], p), 0);
         const mid = Cesium.Cartesian3.midpoint(start, end, new Cesium.Cartesian3());
         const text = `Distance totale : ${total.toFixed(1)} m`;
-        addLabel(Cesium, v, Cesium.Cartographic.fromCartesian(mid), text, "#60A5FA");
+        const label = addLabel(Cesium, v, Cesium.Cartographic.fromCartesian(mid), text, "#60A5FA");
+        if (label) measureEntitiesRef.current.push(label);
         setMeasurement(text);
         try {
           cb.current.onMeasure?.(total, "m");
@@ -299,8 +371,36 @@ export function CesiumViewer({
         if (v.isDestroyed?.()) return;
         areaPointsRef.current.push(position);
         const points = areaPointsRef.current;
-        if (points.length < 3) return;
-        v.entities.add({
+        if (points.length < 2) return;
+
+        // Remplacer le dessin précédent au lieu d'empiler un polygone par clic.
+        removeEntities(v, areaEntitiesRef.current);
+
+        if (points.length === 2) {
+          const line = v.entities.add({
+            polyline: {
+              positions: points,
+              width: 3,
+              material: new Cesium.PolylineGlowMaterialProperty({
+                glowPower: 0.3,
+                color: Cesium.Color.fromCssColorString("#10B981"),
+              }),
+            },
+          });
+          areaEntitiesRef.current.push(line);
+          return;
+        }
+
+        const polygon = v.entities.add({
+          polygon: {
+            hierarchy: points,
+            material: Cesium.Color.fromCssColorString("#10B981").withAlpha(0.35),
+            outline: false,
+          },
+        });
+        areaEntitiesRef.current.push(polygon);
+
+        const outline = v.entities.add({
           polyline: {
             positions: [...points, points[0]],
             width: 3,
@@ -310,9 +410,13 @@ export function CesiumViewer({
             }),
           },
         });
+        areaEntitiesRef.current.push(outline);
+
         const areaM2 = computePolygonAreaM2(Cesium, points);
         const text = areaM2 > 10000 ? `Surface : ${(areaM2 / 10000).toFixed(2)} ha` : `Surface : ${areaM2.toFixed(1)} m²`;
-        addLabel(Cesium, v, Cesium.Cartographic.fromCartesian(points[points.length - 1]), text, "#10B981");
+        const centroid = Cesium.BoundingSphere.fromPoints(points).center;
+        const label = addLabel(Cesium, v, Cesium.Cartographic.fromCartesian(centroid), text, "#10B981");
+        if (label) areaEntitiesRef.current.push(label);
         setArea(text);
         try {
           cb.current.onArea?.(areaM2, "m2");
@@ -366,10 +470,12 @@ export function CesiumViewer({
 
       profile: (v, Cesium, position) => {
         if (v.isDestroyed?.()) return;
-        measurePointsRef.current.push(position);
-        const points = measurePointsRef.current;
+        profilePointsRef.current.push(position);
+        const points = profilePointsRef.current;
         if (points.length < 2) return;
-        v.entities.add({
+
+        removeEntities(v, profileEntitiesRef.current);
+        const line = v.entities.add({
           polyline: {
             positions: points,
             width: 4,
@@ -379,10 +485,20 @@ export function CesiumViewer({
             }),
           },
         });
-        const total = Cesium.Cartesian3.distance(points[0], points[points.length - 1]);
-        addLabel(Cesium, v, Cesium.Cartographic.fromCartesian(position), `Profil : ${total.toFixed(1)} m`, "#60A5FA");
-        void sampleProfile(Cesium, v, points[0], points[points.length - 1]).then((profile) => {
-          if (profile.length) setProfileData(profile);
+        profileEntitiesRef.current.push(line);
+        const total = points.slice(1).reduce((sum, p, i) => sum + Cesium.Cartesian3.distance(points[i], p), 0);
+        const label = addLabel(Cesium, v, Cesium.Cartographic.fromCartesian(position), `Profil : ${total.toFixed(1)} m`, "#60A5FA");
+        if (label) profileEntitiesRef.current.push(label);
+
+        void samplePolyline(Cesium, v, points).then((profile) => {
+          if (profile && profile.length) {
+            setProfileData(profile);
+            setProfileUnavailable(false);
+          } else {
+            // Terrain indisponible : on n'affiche pas de fausse altitude.
+            setProfileData(null);
+            setProfileUnavailable(true);
+          }
         });
       },
 
@@ -391,7 +507,9 @@ export function CesiumViewer({
         altitudePointsRef.current.push(position);
         const points = altitudePointsRef.current;
         if (points.length < 2) return;
-        v.entities.add({
+
+        removeEntities(v, altitudeEntitiesRef.current);
+        const line = v.entities.add({
           polyline: {
             positions: points,
             width: 4,
@@ -401,11 +519,19 @@ export function CesiumViewer({
             }),
           },
         });
-        const total = Cesium.Cartesian3.distance(points[0], points[points.length - 1]);
-        addLabel(Cesium, v, Cesium.Cartographic.fromCartesian(position), `Coupe : ${total.toFixed(1)} m`, "#F59E0B");
-        void sampleProfile(Cesium, v, points[0], points[points.length - 1]).then((profile) => {
-          if (!profile.length) return;
+        altitudeEntitiesRef.current.push(line);
+        const total = points.slice(1).reduce((sum, p, i) => sum + Cesium.Cartesian3.distance(points[i], p), 0);
+        const label = addLabel(Cesium, v, Cesium.Cartographic.fromCartesian(position), `Coupe : ${total.toFixed(1)} m`, "#F59E0B");
+        if (label) altitudeEntitiesRef.current.push(label);
+
+        void samplePolyline(Cesium, v, points).then((profile) => {
+          if (!profile || !profile.length) {
+            setAltitudeCut(null);
+            setAltitudeUnavailable(true);
+            return;
+          }
           setAltitudeCut(profile);
+          setAltitudeUnavailable(false);
           try {
             cb.current.onAltitudeCut?.(profile);
           } catch {
@@ -635,6 +761,7 @@ export function CesiumViewer({
   useEffect(() => {
     measurePointsRef.current = [];
     areaPointsRef.current = [];
+    profilePointsRef.current = [];
     altitudePointsRef.current = [];
   }, [activeTool]);
 
@@ -648,17 +775,23 @@ export function CesiumViewer({
     handler.setInputAction(
       (movement: any) => {
         if (viewer.isDestroyed?.()) return;
-        const position = viewer.scene.pickPosition(movement.position);
+        let position = viewer.scene.pickPosition(movement.position);
+        if (!Cesium.defined(position)) {
+          // Repli sur l'ellipsoïde : le clic reste exploitable même sans buffer de profondeur.
+          position = viewer.camera.pickEllipsoid(movement.position, viewer.scene.globe.ellipsoid);
+        }
         if (!Cesium.defined(position)) return;
-        tools[activeTool]?.(viewer, Cesium, position);
+        // L'outil courant est lu via une ref : inutile de réattacher le handler
+        // (ce qui créait une course lors du changement d'outil).
+        tools[activeToolRef.current]?.(viewer, Cesium, position);
       },
       Cesium.ScreenSpaceEventType.LEFT_CLICK,
     );
     return () => handler.destroy();
-  }, [viewer, activeTool, tools]);
+  }, [viewer, tools]);
 
   return (
-    <div data-testid="cesium-root" className="relative h-full w-full overflow-hidden rounded-xl bg-black">
+    <div data-testid="cesium-root" data-active-tool={activeTool} className="relative h-full w-full overflow-hidden rounded-xl bg-black">
       {/* Le conteneur est TOUJOURS monté : le chargement est un calque au-dessus. */}
       <div ref={containerRef} data-testid="cesium-container" className="h-full w-full"/>
 
@@ -678,12 +811,14 @@ export function CesiumViewer({
           <p className="text-xs text-muted-foreground">{error}</p>
         </div>
       )}
+      {isDemoProject && (
+        <div data-testid="demo-data-notice" className="pointer-events-none absolute left-3 top-3 z-30 rounded-md border border-warning/40 bg-surface/90 px-3 py-1 text-[11px] text-warning backdrop-blur">
+          Démonstration — données de test du projet 1
+        </div>
+      )}
       {projectDataState === "empty" && (
         <div data-testid="no-project-data" className="pointer-events-none absolute bottom-16 left-1/2 z-20 -translate-x-1/2 rounded-md border border-border bg-surface/90 px-3 py-2 text-center text-xs text-muted-foreground backdrop-blur">
           Aucune donnée cartographique disponible pour ce projet
-          {isDemoProject && (
-            <span data-testid="demo-data-notice" className="mt-1 block text-[10px] text-warning">Données de démonstration — non réelles</span>
-          )}
         </div>
       )}
 
@@ -705,6 +840,16 @@ export function CesiumViewer({
               <span className="text-sm">{tool.icon}</span>
             </button>
           ))}
+          <button
+            type="button"
+            data-testid="tool-clear"
+            className="flex h-8 items-center justify-center rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-border/60 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+            disabled={!viewer}
+            onClick={clearDrawing}
+            title="Effacer les dessins"
+          >
+            Effacer
+          </button>
           <span className="px-2 text-[10px] text-muted-foreground">{viewer ? "Outils" : "Non disponible"}</span>
         </div>
         <div className="flex items-center gap-1 rounded-lg border border-border bg-surface/90 p-1 backdrop-blur">
@@ -804,10 +949,20 @@ export function CesiumViewer({
           <ProfileSparkline data={profileData} color="#60A5FA"/>
         </div>
       )}
+      {profileUnavailable && !profileData && (
+        <div data-testid="cesium-profile-unavailable" className="absolute right-3 top-16 z-30 w-[260px] rounded-lg border border-warning/40 bg-surface/90 p-3 text-xs text-warning backdrop-blur">
+          Profil : Non disponible — terrain requis
+        </div>
+      )}
       {altitudeCut && (
         <div data-testid="cesium-altitude-cut" className="absolute right-3 top-[232px] z-30 w-[260px] rounded-lg border border-border bg-surface/90 p-3 text-xs text-foreground backdrop-blur">
           <p className="mb-1 font-semibold">Coupe altimétrique</p>
           <ProfileSparkline data={altitudeCut} color="#F59E0B"/>
+        </div>
+      )}
+      {altitudeUnavailable && !altitudeCut && (
+        <div data-testid="cesium-altitude-unavailable" className="absolute right-3 top-[232px] z-30 w-[260px] rounded-lg border border-warning/40 bg-surface/90 p-3 text-xs text-warning backdrop-blur">
+          Coupe : Non disponible — terrain requis
         </div>
       )}
     </div>

@@ -11,6 +11,10 @@ export interface ProjectMetadata {
   dateFinPrevue: string;
   statut: ProjectStatus;
   avancement: number;
+  /** Projet de démonstration : ses données proviennent de la base, mais sont étiquetées. */
+  isDemo?: boolean;
+  /** Identifiant numérique du projet en base dont ce brouillon affiche les données. */
+  sourceProjectId?: number;
 }
 
 export interface ProjectWorkflowState {

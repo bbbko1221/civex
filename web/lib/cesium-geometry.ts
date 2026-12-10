@@ -15,16 +15,19 @@ export type CartesianLike = {x: number; y: number; z: number};
 type CesiumLike = {
   Cartesian3: {
     fromDegrees: (longitude: number, latitude: number, height?: number) => CartesianLike;
+    new (x?: number, y?: number, z?: number): CartesianLike;
   };
   Cartographic: {
     fromCartesian: (cartesian: CartesianLike) => {longitude: number; latitude: number; height: number};
   };
   Transforms: {
-    eastNorthUpToFixedFrame: (origin: CartesianLike) => number[] | any;
+    eastNorthUpToFixedFrame: (origin: CartesianLike) => any;
   };
   Matrix4: {
-    inverseTransformation: (matrix: any) => any;
-    multiplyByPoint: (matrix: any, point: CartesianLike, result?: CartesianLike) => CartesianLike;
+    new (): any;
+    // Depuis Cesium 1.144 le paramètre `result` est obligatoire.
+    inverseTransformation: (matrix: any, result: any) => any;
+    multiplyByPoint: (matrix: any, point: CartesianLike, result: CartesianLike) => CartesianLike;
   };
 };
 
@@ -39,13 +42,14 @@ export function computePolygonAreaM2(Cesium: CesiumLike, positions: CartesianLik
   // Origine du repère local : le centroïde, ramené à l'ellipsoïde (h = 0).
   const origin = Cesium.Cartesian3.fromDegrees(centroidLon, centroidLat, 0);
   const enuToFixed = Cesium.Transforms.eastNorthUpToFixedFrame(origin);
-  const fixedToEnu = Cesium.Matrix4.inverseTransformation(enuToFixed);
+  // `result` est obligatoire dans Cesium 1.144 (sinon TypeError à l'exécution).
+  const fixedToEnu = Cesium.Matrix4.inverseTransformation(enuToFixed, new Cesium.Matrix4());
 
   const local = cartographics.map((c) =>
     Cesium.Matrix4.multiplyByPoint(
       fixedToEnu,
       Cesium.Cartesian3.fromDegrees(c.longitude, c.latitude, 0),
-      {x: 0, y: 0, z: 0},
+      new Cesium.Cartesian3(),
     ),
   );
 

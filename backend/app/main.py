@@ -3,6 +3,7 @@ Backend FastAPI - BTP AI Suite
 API REST + WebSocket pour l'orchestration MCP
 """
 import json
+import logging
 import os
 import sqlite3
 import sys
@@ -13,6 +14,8 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, ValidationError, field_validator
+
+logger = logging.getLogger("civex.api")
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -161,8 +164,9 @@ async def execute_mcp_command(command: MCPCommand):
     model = ALLOWED_MCP[key]
     try:
         params = model(**(command.params or {})).model_dump() if model else {}
-    except ValidationError as exc:
-        return JSONResponse(status_code=400, content={"success": False, "error": str(exc)})
+    except ValidationError:
+        # Ne pas exposer les détails de validation au client.
+        return JSONResponse(status_code=400, content={"success": False, "error": "Paramètres invalides"})
 
     try:
         if command.server == "pdf":
@@ -185,8 +189,13 @@ async def execute_mcp_command(command: MCPCommand):
             return {"success": True, "result": ProjectRepository(conn).list_all()}
         finally:
             conn.close()
-    except Exception as exc:
-        return JSONResponse(status_code=500, content={"success": False, "error": str(exc)})
+    except Exception:
+        # Journaliser côté serveur, mais ne jamais renvoyer str(exc) au client.
+        logger.exception("Erreur interne lors de l'exécution MCP")
+        return JSONResponse(
+            status_code=500,
+            content={"success": False, "error": "Erreur interne du service"},
+        )
 
 
 @app.post("/api/chat")
@@ -204,8 +213,12 @@ async def chat(message: ChatMessage):
         return JSONResponse(status_code=400, content={"success": False, "error": str(exc)})
     except AssistantUnavailable as exc:
         return JSONResponse(status_code=503, content={"success": False, "error": str(exc)})
-    except Exception as exc:
-        return JSONResponse(status_code=500, content={"success": False, "error": str(exc)})
+    except Exception:
+        logger.exception("Erreur interne lors du traitement du chat")
+        return JSONResponse(
+            status_code=500,
+            content={"success": False, "error": "Erreur interne du service"},
+        )
 
 
 @app.websocket("/ws/orchestrator")
@@ -229,4 +242,6 @@ async def orchestrator_websocket(websocket: WebSocket):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+
+    # Écoute locale uniquement : le serveur ne doit pas être joignable depuis le réseau.
+    uvicorn.run(app, host="127.0.0.1", port=8000)

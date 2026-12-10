@@ -109,8 +109,9 @@ from .routes_bpde import router as bpde_router  # noqa: E402
 from .routes_rag import router as rag_router  # noqa: E402
 from .routes_rdm7 import router as rdm7_router  # noqa: E402
 from .routes_cner import router as cner_router  # noqa: E402
+from .routes_cps import router as cps_router  # noqa: E402
 
-# Auth/RBAC, workflow, tracé, BPDE, RAG, RDM7, CNER.
+# Auth/RBAC, workflow, tracé, BPDE, RAG, RDM7, CNER, CPS.
 app.include_router(auth_router)
 app.include_router(projects_router)
 app.include_router(workflow_router)
@@ -119,6 +120,7 @@ app.include_router(bpde_router)
 app.include_router(rag_router)
 app.include_router(rdm7_router)
 app.include_router(cner_router)
+app.include_router(cps_router)
 
 
 def _get_db() -> sqlite3.Connection:

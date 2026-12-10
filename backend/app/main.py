@@ -7,6 +7,7 @@ import logging
 import os
 import sqlite3
 import sys
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
 
@@ -55,7 +56,19 @@ ALLOWED_MCP = {
     ("database", "list_projects"): None,
 }
 
-app = FastAPI(title="BTP AI Suite API", version="1.0.0")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Crée les tables si la base est joignable ; l'API reste disponible sinon.
+    try:
+        from .db import create_all
+
+        create_all()
+    except Exception:
+        logger.exception("Initialisation des tables impossible (base indisponible)")
+    yield
+
+
+app = FastAPI(title="BTP AI Suite API", version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -64,6 +77,13 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+from .routes_auth import router as auth_router  # noqa: E402
+from .routes_projects import router as projects_router  # noqa: E402
+
+# Authentification et RBAC serveur (phase 1).
+app.include_router(auth_router)
+app.include_router(projects_router)
 
 
 def _get_db() -> sqlite3.Connection:

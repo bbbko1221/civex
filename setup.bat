@@ -96,7 +96,16 @@ if not exist "web\.env.local" (
 )
 
 echo.
-echo [5/6] Tests ("pytest -q tests")...
+echo [5/7] Base PostgreSQL et comptes de demonstration...
+".venv\Scripts\python.exe" -m backend.app.seed
+if errorlevel 1 (
+    echo [ERREUR] PostgreSQL indisponible ou initialisation impossible.
+    echo          Demarrer le service PostgreSQL puis relancer "setup.bat".
+    goto :echec
+)
+
+echo.
+echo [6/7] Tests ("pytest -q tests")...
 ".venv\Scripts\python.exe" -m pytest -q "tests"
 if errorlevel 1 (
     echo [ERREUR] Les tests ont echoue. L'application n'est pas lancee.
@@ -104,7 +113,7 @@ if errorlevel 1 (
 )
 
 echo.
-echo [6/6] Lancement de l'application...
+echo [7/7] Lancement de l'application...
 call "run.bat"
 exit /b 0
 

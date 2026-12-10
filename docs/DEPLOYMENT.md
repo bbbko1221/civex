@@ -6,6 +6,11 @@
 - Node.js 18+ (npm)
 - PostgreSQL 14+ en service local
 
+## Lanceur
+
+Double-cliquer **`Lancer_CIVEX.bat`** : il installe si nécessaire, puis démarre
+l'API et le frontend et ouvre `http://127.0.0.1:3000`.
+
 ## Installation en une commande
 
 ```bat
@@ -23,14 +28,15 @@ lance `pytest`, puis démarre l'application.
 run.bat
 ```
 
-- Frontend : http://localhost:3000
-- API : http://localhost:8000 (documentation : `/docs`)
-- Le backend écoute uniquement sur **127.0.0.1**.
+- Frontend : http://127.0.0.1:3000
+- API : http://127.0.0.1:8000 (documentation : `/docs`)
+- Le backend écoute uniquement sur **127.0.0.1** ; l'application et l'API
+  partagent le même hôte pour que le cookie de session soit envoyé.
 
 ## Configuration
 
 - `config/.env` : LLM (`OPENROUTER_API_KEY`), chemins, OCR.
-- `web/.env.local` : `NEXT_PUBLIC_API_URL`, jeton Cesium Ion.
+- `web/.env.local` : `NEXT_PUBLIC_API_URL=http://127.0.0.1:8000`, jeton Cesium Ion.
 - Base : `CIVEX_DATABASE_URL` (défaut
   `postgresql+psycopg2://postgres@127.0.0.1:5432/civex`).
 

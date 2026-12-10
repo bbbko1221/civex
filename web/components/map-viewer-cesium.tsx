@@ -742,6 +742,68 @@ export function CesiumViewer({
     return () => controller.abort();
   }, [viewer, projectId, apiBaseUrl, hasNumericProjectId, numericProjectId]);
 
+  // Tracé importé (phase 4) : chargé séparément et rafraîchi après un import.
+  useEffect(() => {
+    if (!viewer || viewer.isDestroyed?.()) return;
+    const Cesium = (window as any).Cesium;
+    if (!Cesium || !hasNumericProjectId) return;
+    const base = String(apiBaseUrl ?? process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "");
+    if (!base) return;
+
+    let cancelled = false;
+    let dataSource: any = null;
+
+    const load = async () => {
+      try {
+        const response = await fetch(`${base}/api/projects/${numericProjectId}/alignment`, {
+          credentials: "include",
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (cancelled || !data?.geojson || viewer.isDestroyed?.()) return;
+        if (dataSource) {
+          try {
+            viewer.dataSources.remove(dataSource);
+          } catch {
+            // déjà retirée
+          }
+          dataSource = null;
+        }
+        const ds = await Cesium.GeoJsonDataSource.load(data.geojson, {clampToGround: true});
+        if (cancelled || viewer.isDestroyed?.()) return;
+        for (const entity of ds.entities.values) {
+          if (entity.polyline) {
+            entity.polyline.width = 8;
+            entity.polyline.material = new Cesium.PolylineGlowMaterialProperty({
+              glowPower: 0.5,
+              color: Cesium.Color.fromCssColorString("#35D0E0"),
+            });
+          }
+        }
+        viewer.dataSources.add(ds);
+        dataSource = ds;
+        setProjectDataState("loaded");
+      } catch {
+        // pas de tracé importé ou backend indisponible
+      }
+    };
+
+    void load();
+    const onUpdated = () => void load();
+    window.addEventListener("alignment-updated", onUpdated);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("alignment-updated", onUpdated);
+      if (dataSource) {
+        try {
+          viewer.dataSources.remove(dataSource);
+        } catch {
+          // déjà retirée
+        }
+      }
+    };
+  }, [viewer, projectId, apiBaseUrl, hasNumericProjectId, numericProjectId]);
+
   // Un changement d'outil repart de zéro pour les points en cours de saisie.
   useEffect(() => {
     measurePointsRef.current = [];

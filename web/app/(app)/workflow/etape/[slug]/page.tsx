@@ -8,6 +8,7 @@ import {CheckCircle2, Circle, ChevronLeft, ChevronRight, X, MessageSquare, Messa
 import {useProject} from "@/components/providers/project-provider";
 import {useRouter} from "next/navigation";
 import {DocumentSlot} from "@/components/workflow/document-slot";
+import {AlignmentImport} from "@/components/workflow/alignment-import";
 
 type ActionStatus = "not_started" | "in_progress" | "completed" | "verified";
 
@@ -844,6 +845,8 @@ export default function WorkflowStepPage({params}: { params: { slug: string } })
             <CardHeader><CardTitle>Description</CardTitle></CardHeader>
             <CardContent><p className="text-sm text-muted-foreground">{step.description}</p></CardContent>
           </Card>
+
+          {params.slug === "trace-en-plan" && <AlignmentImport />}
 
           <div className="space-y-4">
             {actions.map((action) => {

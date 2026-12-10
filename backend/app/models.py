@@ -7,6 +7,7 @@ from typing import Optional
 from sqlalchemy import (
     Boolean,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     String,
@@ -178,6 +179,27 @@ class DocumentVersion(Base):
     filename: Mapped[str] = mapped_column(String(255))
     status: Mapped[str] = mapped_column(String(32))
     uploaded_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Alignment(Base):
+    """Version d'un tracé importé (géométrie WGS84 + analyse)."""
+
+    __tablename__ = "alignments"
+    __table_args__ = (UniqueConstraint("project_id", "version", name="uq_alignment_version"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    source_format: Mapped[str] = mapped_column(String(32))
+    source_crs: Mapped[str] = mapped_column(String(64))
+    version: Mapped[int] = mapped_column(Integer)
+    point_count: Mapped[int] = mapped_column(Integer)
+    length_m: Mapped[float] = mapped_column(Float)
+    has_elevation: Mapped[bool] = mapped_column(Boolean, default=False)
+    geojson: Mapped[str] = mapped_column(Text)
+    bbox: Mapped[str] = mapped_column(Text)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

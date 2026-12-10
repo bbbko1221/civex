@@ -6,7 +6,7 @@ import {Card, CardContent, CardHeader, CardTitle} from "@/components/ui/card";
 import {Badge} from "@/components/ui/badge";
 import {Button} from "@/components/ui/button";
 import {CreateProjectModal} from "@/components/projects/create-project-modal";
-import {FileText, Trash2, AlertTriangle, X} from "lucide-react";
+import {FileText, Trash2, AlertTriangle, X, FolderOpen} from "lucide-react";
 import {Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter} from "@/components/ui/dialog";
 
 export default function ProjetsPage() {
@@ -44,7 +44,7 @@ export default function ProjetsPage() {
       <div className="flex-1 overflow-y-auto p-6 scrollbar-thin">
         {projects.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
-            <div className="text-4xl">📁</div>
+            <FolderOpen className="h-9 w-9 text-muted-foreground"/>
             <div>
               <h2 className="text-lg font-semibold">Aucun projet</h2>
               <p className="text-sm text-muted-foreground">Créez votre premier projet pour commencer.</p>

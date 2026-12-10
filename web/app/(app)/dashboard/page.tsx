@@ -9,6 +9,7 @@ import CDPDashboard from "./cdp/page";
 import IngenieurDashboard from "./ingenieur/page";
 import TechnicienDashboard from "./technicien/page";
 import ServiceMarcheDashboard from "./service_marche/page";
+import {FolderOpen} from "lucide-react";
 
 export default function DashboardPage() {
   const {currentProject, isLoading} = useProject();
@@ -32,7 +33,7 @@ export default function DashboardPage() {
   if (!currentProject) {
     return (
       <div className="flex h-full w-full flex-col items-center justify-center gap-4 text-center">
-        <div className="text-4xl">📁</div>
+        <FolderOpen className="h-9 w-9 text-muted-foreground"/>
         <div>
           <h2 className="text-lg font-semibold">Aucun projet sélectionné</h2>
           <p className="text-sm text-muted-foreground">Créez un nouveau projet ou sélectionnez un projet existant depuis le menu du haut.</p>

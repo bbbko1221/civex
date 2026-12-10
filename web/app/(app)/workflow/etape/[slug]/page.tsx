@@ -707,6 +707,7 @@ export default function WorkflowStepPage({params}: { params: { slug: string } })
   const [analyses, setAnalyses] = useState<Record<string, AnalysisResult | null>>({});
   const [analyzing, setAnalyzing] = useState<Record<string, boolean>>({});
   const [docStatuses, setDocStatuses] = useState<Record<string, Record<string, "missing" | "generating" | "imported" | "generated" | "analyzing" | "conforme" | "conflict">>>({});
+  const [notice, setNotice] = useState<string | null>(null);
 
   // Les états sont indexés par action : ils doivent repartir de zéro quand on
   // change d'étape, sinon les notes/analyses de l'étape précédente persistent.
@@ -769,7 +770,7 @@ export default function WorkflowStepPage({params}: { params: { slug: string } })
   };
 
   const handleImportDoc = (actionId: string, docId: string) => {
-    alert(`Import du document "${docId}"`);
+    setNotice(`Import du document « ${docId} » : fonction à connecter au serveur.`);
   };
 
   const handleGenerateDoc = (actionId: string, docId: string) => {
@@ -821,7 +822,7 @@ export default function WorkflowStepPage({params}: { params: { slug: string } })
       <div className="border-b border-border bg-surface px-6 py-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-muted/10 text-sm font-bold text-muted-foreground">{step.num}</span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface-elevated text-sm font-bold text-muted-foreground">{step.num}</span>
             <div>
               <h1 className="text-lg font-semibold">{step.title}</h1>
               <p className="text-xs text-muted-foreground">{projectName}</p>
@@ -832,6 +833,12 @@ export default function WorkflowStepPage({params}: { params: { slug: string } })
       </div>
 
       <div className="flex-1 overflow-y-auto p-6 scrollbar-thin">
+        {notice && (
+          <div role="status" className="mb-4 flex items-center justify-between rounded-md border border-border bg-surface-elevated px-3 py-2 text-xs text-muted-foreground">
+            <span>{notice}</span>
+            <button type="button" onClick={() => setNotice(null)} className="ms-3 text-muted-foreground hover:text-foreground">Fermer</button>
+          </div>
+        )}
         <div className="space-y-6">
           <Card className="border-border bg-surface">
             <CardHeader><CardTitle>Description</CardTitle></CardHeader>
@@ -882,9 +889,9 @@ export default function WorkflowStepPage({params}: { params: { slug: string } })
                                 onImport={() => handleImportDoc(action.id, doc.id)}
                                 onGenerate={() => handleGenerateDoc(action.id, doc.id)}
                                 onAnalyze={() => handleAnalyzeConcordance(action.id, doc.id)}
-                                onView={() => alert("Voir " + doc.label)}
+                                onView={() => setNotice(`Aperçu : ${doc.label}`)}
                                 onReplace={() => handleImportDoc(action.id, doc.id)}
-                                onViewReport={() => alert("Rapport pour " + doc.label)}
+                                onViewReport={() => setNotice(`Rapport : ${doc.label}`)}
                               />
                             ))}
                           </div>

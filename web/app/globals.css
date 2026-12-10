@@ -2,88 +2,108 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Source unique des couleurs (cahier §5). Format « R G B » pour permettre les
+ * modificateurs d'opacité Tailwind (ex. bg-primary/10).
+ * :root = thème sombre par défaut ; .light = thème clair.
+ */
 @layer base {
   :root {
-    --background: 222 47% 4%;
-    --foreground: 213 31% 91%;
-    --card: 222 47% 11%;
-    --card-foreground: 213 31% 91%;
-    --primary: 217 91% 60%;
-    --primary-foreground: 222 47% 11%;
-    --success: 152 81% 36%;
-    --warning: 38 92% 50%;
-    --danger: 0 84% 60%;
-    --purple: 262 83% 58%;
-    --cyan: 192 91% 36%;
-    --border: 222 37% 20%;
-    --radius: 0.5rem;
-    --muted-foreground: 215 20% 65%;
+    --background: 11 27 43;
+    --surface: 19 40 61;
+    --surface-elevated: 26 52 80;
+    --foreground: 234 244 248;
+    --muted-foreground: 159 179 200;
+    --border: 36 64 92;
+    --border-subtle: 46 76 107;
+    --primary: 53 208 224;
+    --primary-foreground: 6 32 43;
+    --success: 61 214 140;
+    --warning: 255 178 36;
+    --danger: 255 93 108;
+    --purple: 167 139 250;
+    --cyan: 53 208 224;
+    --info: 53 208 224;
+    --radius: 10px;
+    --radius-panel: 16px;
+    --font-heading: "Sora", "IBM Plex Sans", system-ui, sans-serif;
+    --font-body: "IBM Plex Sans", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --font-arabic: "IBM Plex Sans Arabic", "IBM Plex Sans", system-ui, sans-serif;
   }
 
   .light {
-    --background: 0 0% 100%;
-    --foreground: 222 47% 11%;
-    --card: 0 0% 98%;
-    --card-foreground: 222 47% 11%;
-    --primary: 217 91% 60%;
-    --primary-foreground: 0 0% 100%;
-    --success: 152 81% 36%;
-    --warning: 38 92% 50%;
-    --danger: 0 84% 60%;
-    --purple: 262 83% 58%;
-    --cyan: 192 91% 36%;
-    --border: 220 13% 91%;
-    --radius: 0.5rem;
-    --muted-foreground: 215 16% 47%;
+    --background: 238 245 248;
+    --surface: 255 255 255;
+    --surface-elevated: 227 237 243;
+    --foreground: 15 34 51;
+    --muted-foreground: 74 96 118;
+    --border: 203 220 230;
+    --border-subtle: 184 205 217;
+    --primary: 0 124 140;
+    --primary-foreground: 255 255 255;
+    --success: 20 122 74;
+    --warning: 154 98 0;
+    --danger: 194 39 56;
+    --purple: 109 74 196;
+    --cyan: 0 124 140;
+    --info: 0 124 140;
   }
-}
 
-@layer base {
   * {
     @apply border-border;
   }
+
+  html,
+  body {
+    height: 100%;
+  }
+
   body {
     @apply bg-background text-foreground;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-family: var(--font-body);
     overflow: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-heading {
+    font-family: var(--font-heading);
+  }
+
+  html[lang="ar"] body,
+  html[dir="rtl"] body {
+    font-family: var(--font-arabic);
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
 @layer utilities {
-  .text-foreground {
-    color: hsl(var(--foreground));
-  }
-  .text-muted-foreground {
-    color: hsl(var(--muted-foreground));
-  }
-  .bg-background {
-    background-color: hsl(var(--background));
-  }
-  .bg-surface {
-    background-color: hsl(var(--card));
-  }
-  .bg-surface-elevated {
-    background-color: hsl(222 47% 14%);
-  }
-  .light .bg-surface-elevated {
-    background-color: hsl(220 13% 95%);
-  }
-  .border-border {
-    border-color: hsl(var(--border));
-  }
-}
-
-@layer components {
   .scrollbar-thin {
     scrollbar-width: thin;
-    scrollbar-color: #232D42 transparent;
+    scrollbar-color: rgb(var(--border)) transparent;
   }
   .scrollbar-thin::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
   .scrollbar-thin::-webkit-scrollbar-thumb {
-    background: #232D42;
+    background: rgb(var(--border));
     border-radius: 3px;
   }
 
@@ -94,10 +114,10 @@
     background: transparent;
   }
   .scrollbar-main::-webkit-scrollbar-thumb {
-    background: #232D42;
+    background: rgb(var(--border));
     border-radius: 4px;
   }
   .scrollbar-main::-webkit-scrollbar-thumb:hover {
-    background: #2A3650;
+    background: rgb(var(--border-subtle));
   }
 }

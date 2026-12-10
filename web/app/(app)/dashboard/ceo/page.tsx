@@ -2,7 +2,7 @@
 
 import {Card, CardContent, CardHeader, CardTitle, CardDescription} from "@/components/ui/card";
 import {Badge} from "@/components/ui/badge";
-import {TrendingUp, AlertTriangle, FileText, DollarSign, Users, Circle, Clock, Activity, ChevronDown, ChevronRight} from "lucide-react";
+import {TrendingUp, AlertTriangle, FileText, DollarSign, Users, Circle, Clock, Activity, ChevronDown, ChevronRight, FolderOpen} from "lucide-react";
 import {roleLabels} from "@/lib/rbac";
 import {useProject} from "@/components/providers/project-provider";
 import {useDatabase} from "@/lib/database-context";
@@ -94,7 +94,7 @@ export default function CEODashboard() {
       <div className="flex-1 overflow-y-auto p-6 scrollbar-thin">
         {!currentProject ? (
           <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
-            <div className="text-4xl">📁</div>
+            <FolderOpen className="h-9 w-9 text-muted-foreground"/>
             <div>
               <h2 className="text-lg font-semibold">Aucun projet sélectionné</h2>
               <p className="text-sm text-muted-foreground">Créez un nouveau projet ou sélectionnez un projet existant depuis le menu du haut.</p>

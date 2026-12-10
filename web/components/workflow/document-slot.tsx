@@ -1,5 +1,6 @@
 "use client";
 
+import {useState} from "react";
 import {FileText, Upload, Sparkles, MoreHorizontal, Eye, RefreshCw, FileEdit, File, FileSpreadsheet, Search, AlertTriangle, Info} from "lucide-react";
 import {Badge} from "@/components/ui/badge";
 import {Button} from "@/components/ui/button";
@@ -40,59 +41,77 @@ const docTypeIcons: Record<string, React.ReactNode> = {
 export function DocumentSlot({doc, onImport, onGenerate, onAnalyze, onView, onReplace, onViewReport}: DocumentSlotProps) {
   const status = statusConfig[doc.status] || {label: "Inconnu", variant: "default" as const, color: "text-muted-foreground"};
   const icon = docTypeIcons[doc.type] || <FileText className="h-4 w-4"/>;
-  const isVerified = doc.status === "conforme" || doc.status === "conflict";
+  const [note, setNote] = useState<string | null>(null);
 
   return (
-    <div className={"flex items-center gap-3 rounded-md border bg-surface-elevated px-3 py-2 " + (doc.status === "conflict" ? "border-danger/50" : doc.status === "conforme" ? "border-success/50" : "border-border")}>
-      <span className={status.color}>{icon}</span>
-      <div className="flex-1 min-w-0">
-        <p className="text-xs font-medium truncate">{doc.fileName || doc.label}</p>
-        <p className="text-[10px] text-muted-foreground">{doc.type}</p>
-      </div>
-      <Badge variant={status.variant} className="text-[10px] shrink-0">{status.label}</Badge>
-      <div className="flex items-center gap-1 shrink-0">
-        {doc.status === "missing" && (
-          <>
-            <Button variant="ghost" size="sm" className="h-7 text-xs px-2" onClick={onImport} title="Importer un fichier">
-              <Upload className="h-3 w-3 mr-1"/>
-              Importer
+    <div>
+      <div className={"flex items-center gap-3 rounded-md border bg-surface-elevated px-3 py-2 " + (doc.status === "conflict" ? "border-danger/50" : doc.status === "conforme" ? "border-success/50" : "border-border")}>
+        <span className={status.color}>{icon}</span>
+        <div className="flex-1 min-w-0">
+          <p className="text-xs font-medium truncate">{doc.fileName || doc.label}</p>
+          <p className="text-[10px] text-muted-foreground">{doc.type}</p>
+        </div>
+        <Badge variant={status.variant} className="text-[10px] shrink-0">{status.label}</Badge>
+        <div className="flex items-center gap-1 shrink-0">
+          {doc.status === "missing" && (
+            <>
+              <Button variant="ghost" size="sm" className="h-7 text-xs px-2" onClick={onImport} title="Importer un fichier">
+                <Upload className="h-3 w-3 me-1"/>
+                Importer
+              </Button>
+              <Button variant="ghost" size="sm" className="h-7 text-xs px-2" onClick={onGenerate} title="Générer par IA">
+                <Sparkles className="h-3 w-3 me-1"/>
+                Générer (IA)
+              </Button>
+            </>
+          )}
+          {(doc.status === "imported" || doc.status === "generated") && (
+            <>
+              <Button variant="ghost" size="sm" className="h-7 text-xs px-2" onClick={onAnalyze} title="Analyser la concordance">
+                <Search className="h-3 w-3 me-1"/>
+                Analyser
+              </Button>
+              <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={onView} title="Voir">
+                <Eye className="h-3.5 w-3.5"/>
+              </Button>
+              <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={onReplace} title="Remplacer">
+                <RefreshCw className="h-3.5 w-3.5"/>
+              </Button>
+            </>
+          )}
+          {doc.status === "conforme" && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 text-xs px-2"
+              onClick={() => {
+                setNote(`Rapport de conformité : ${doc.label}`);
+                onViewReport?.();
+              }}
+            >
+              <Info className="h-3 w-3 me-1"/>
+              Rapport
             </Button>
-            <Button variant="ghost" size="sm" className="h-7 text-xs px-2" onClick={onGenerate} title="Générer par IA">
-              <Sparkles className="h-3 w-3 mr-1"/>
-              Générer (IA)
+          )}
+          {doc.status === "conflict" && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 text-xs px-2 text-danger"
+              onClick={() => setNote(`Conflit détecté : ${doc.label}`)}
+            >
+              <AlertTriangle className="h-3 w-3 me-1"/>
+              Voir conflit
             </Button>
-          </>
-        )}
-        {(doc.status === "imported" || doc.status === "generated") && (
-          <>
-            <Button variant="ghost" size="sm" className="h-7 text-xs px-2" onClick={onAnalyze} title="Analyser la concordance">
-              <Search className="h-3 w-3 mr-1"/>
-              Analyser
-            </Button>
-            <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={onView} title="Voir">
-              <Eye className="h-3.5 w-3.5"/>
-            </Button>
-            <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={onReplace} title="Remplacer">
-              <RefreshCw className="h-3.5 w-3.5"/>
-            </Button>
-          </>
-        )}
-        {doc.status === "conforme" && (
-          <Button variant="ghost" size="sm" className="h-7 text-xs px-2" onClick={() => alert("Rapport de conformité pour " + doc.label)}>
-            <Info className="h-3 w-3 mr-1"/>
-            Rapport
+          )}
+          <Button variant="ghost" size="sm" className="h-7 w-7 p-0" title="Plus d'options">
+            <MoreHorizontal className="h-3.5 w-3.5"/>
           </Button>
-        )}
-        {doc.status === "conflict" && (
-          <Button variant="ghost" size="sm" className="h-7 text-xs px-2 text-danger" onClick={() => alert("Conflit détecté pour " + doc.label)}>
-            <AlertTriangle className="h-3 w-3 mr-1"/>
-            Voir conflit
-          </Button>
-        )}
-        <Button variant="ghost" size="sm" className="h-7 w-7 p-0" title="Plus d'options">
-          <MoreHorizontal className="h-3.5 w-3.5"/>
-        </Button>
+        </div>
       </div>
+      {note && (
+        <p role="status" className="mt-1 px-1 text-[10px] text-muted-foreground">{note}</p>
+      )}
     </div>
   );
 }

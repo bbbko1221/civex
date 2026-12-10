@@ -1,6 +1,15 @@
 "use client";
 
 import {useEffect, useRef, useState} from "react";
+import {
+  Activity,
+  MessageSquare,
+  Mountain,
+  MousePointer2,
+  Ruler,
+  Square,
+  type LucideIcon,
+} from "lucide-react";
 import {cn} from "@/lib/utils";
 import {computePolygonAreaM2} from "@/lib/cesium-geometry";
 
@@ -91,13 +100,13 @@ function getCesiumIonToken(): string | undefined {
 
 type ToolId = "navigate" | "measure" | "area" | "annotate" | "profile" | "altitude";
 
-const VISIBLE_TOOLS: Array<{id: ToolId; label: string; icon: string}> = [
-  {id: "navigate", label: "Navigation", icon: "🖐️"},
-  {id: "measure", label: "Mesurer", icon: "📏"},
-  {id: "area", label: "Surface", icon: "📐"},
-  {id: "annotate", label: "Annoter", icon: "📝"},
-  {id: "profile", label: "Profil", icon: "📊"},
-  {id: "altitude", label: "Coupe alti", icon: "📉"},
+const VISIBLE_TOOLS: Array<{id: ToolId; label: string; icon: LucideIcon}> = [
+  {id: "navigate", label: "Navigation", icon: MousePointer2},
+  {id: "measure", label: "Mesurer", icon: Ruler},
+  {id: "area", label: "Surface", icon: Square},
+  {id: "annotate", label: "Annoter", icon: MessageSquare},
+  {id: "profile", label: "Profil", icon: Activity},
+  {id: "altitude", label: "Coupe alti", icon: Mountain},
 ];
 // leveling, volume et dtm ne sont pas implémentés : ils ne sont pas rendus.
 
@@ -194,6 +203,13 @@ export function CesiumViewer({
   const [altitudeCut, setAltitudeCut] = useState<Array<{distance: number; height: number}> | null>(null);
   const [profileUnavailable, setProfileUnavailable] = useState(false);
   const [altitudeUnavailable, setAltitudeUnavailable] = useState(false);
+  const [annotationDraft, setAnnotationDraft] = useState<{
+    lon: number;
+    lat: number;
+    height: number;
+    text: string;
+    editId?: string;
+  } | null>(null);
 
   const measurePointsRef = useRef<any[]>([]);
   const areaPointsRef = useRef<any[]>([]);
@@ -428,44 +444,13 @@ export function CesiumViewer({
       annotate: (v, Cesium, position) => {
         if (v.isDestroyed?.()) return;
         const cartographic = Cesium.Cartographic.fromCartesian(position);
-        // Comportement historique conservé : saisie via prompt(). À remplacer
-        // par un formulaire dédié (aucun nouveau prompt/alert n'est ajouté).
-        const text = prompt("Annotation :");
-        if (!text) return;
-        const entity = v.entities.add({
-          position: Cesium.Cartesian3.fromDegrees(
-            Cesium.Math.toDegrees(cartographic.longitude),
-            Cesium.Math.toDegrees(cartographic.latitude),
-            cartographic.height + 30,
-          ),
-          label: {
-            text,
-            font: "14pt sans-serif",
-            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-            outlineWidth: 2,
-            verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
-            pixelOffset: new Cesium.Cartesian2(0, -16),
-            fillColor: Cesium.Color.fromCssColorString("#60A5FA"),
-            outlineColor: Cesium.Color.fromCssColorString("#0B0F17"),
-          },
-          point: {
-            pixelSize: 10,
-            color: Cesium.Color.fromCssColorString("#3B82F6"),
-            outlineColor: Cesium.Color.fromCssColorString("#0B0F17"),
-            outlineWidth: 3,
-          },
+        // Formulaire React dédié : plus de prompt() natif.
+        setAnnotationDraft({
+          lon: Cesium.Math.toDegrees(cartographic.longitude),
+          lat: Cesium.Math.toDegrees(cartographic.latitude),
+          height: cartographic.height ?? 0,
+          text: "",
         });
-        annotationSeqRef.current += 1;
-        const id = `annotation-${annotationSeqRef.current}`;
-        setAnnotations((prev) => [
-          ...prev,
-          {id, text, position: {x: Cesium.Math.toDegrees(cartographic.longitude), y: Cesium.Math.toDegrees(cartographic.latitude)}, entityId: entity.id},
-        ]);
-        try {
-          cb.current.onAnnotation?.(text);
-        } catch {
-          // callback optionnel
-        }
       },
 
       profile: (v, Cesium, position) => {
@@ -790,6 +775,55 @@ export function CesiumViewer({
     return () => handler.destroy();
   }, [viewer, tools]);
 
+  const submitAnnotation = () => {
+    if (!annotationDraft) return;
+    const text = annotationDraft.text.trim();
+    if (!text) return;
+    const Cesium = (window as any).Cesium;
+    const v = viewerRef.current;
+
+    if (annotationDraft.editId) {
+      const existing = annotations.find((item) => item.id === annotationDraft.editId);
+      setAnnotations((prev) =>
+        prev.map((item) => (item.id === annotationDraft.editId ? {...item, text} : item)),
+      );
+      const entity = existing?.entityId ? v?.entities.getById(existing.entityId) : null;
+      if (entity?.label) entity.label.text = text;
+    } else if (Cesium && v && !v.isDestroyed?.()) {
+      const entity = v.entities.add({
+        position: Cesium.Cartesian3.fromDegrees(annotationDraft.lon, annotationDraft.lat, annotationDraft.height + 30),
+        label: {
+          text,
+          font: "14pt sans-serif",
+          style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+          outlineWidth: 2,
+          verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+          pixelOffset: new Cesium.Cartesian2(0, -16),
+          fillColor: Cesium.Color.fromCssColorString("#60A5FA"),
+          outlineColor: Cesium.Color.fromCssColorString("#0B0F17"),
+        },
+        point: {
+          pixelSize: 10,
+          color: Cesium.Color.fromCssColorString("#3B82F6"),
+          outlineColor: Cesium.Color.fromCssColorString("#0B0F17"),
+          outlineWidth: 3,
+        },
+      });
+      annotationSeqRef.current += 1;
+      const id = `annotation-${annotationSeqRef.current}`;
+      setAnnotations((prev) => [
+        ...prev,
+        {id, text, position: {x: annotationDraft.lon, y: annotationDraft.lat}, entityId: entity.id},
+      ]);
+      try {
+        cb.current.onAnnotation?.(text);
+      } catch {
+        // callback optionnel
+      }
+    }
+    setAnnotationDraft(null);
+  };
+
   return (
     <div data-testid="cesium-root" data-active-tool={activeTool} className="relative h-full w-full overflow-hidden rounded-xl bg-black">
       {/* Le conteneur est TOUJOURS monté : le chargement est un calque au-dessus. */}
@@ -837,7 +871,7 @@ export function CesiumViewer({
               onClick={() => setActiveTool(tool.id)}
               title={viewer ? tool.label : `${tool.label} — Non disponible`}
             >
-              <span className="text-sm">{tool.icon}</span>
+              <tool.icon className="h-4 w-4"/>
             </button>
           ))}
           <button
@@ -914,13 +948,15 @@ export function CesiumViewer({
                   <button
                     type="button"
                     className="text-muted-foreground hover:text-foreground"
-                    onClick={() => {
-                      const newText = prompt("Modifier l'annotation :", item.text);
-                      if (newText === null || !newText.trim()) return;
-                      setAnnotations((prev) => prev.map((a) => (a.id === item.id ? {...a, text: newText.trim()} : a)));
-                      const entity = viewerRef.current?.entities.getById(item.entityId);
-                      if (entity?.label) entity.label.text = newText.trim();
-                    }}
+                    onClick={() =>
+                      setAnnotationDraft({
+                        lon: item.position.x,
+                        lat: item.position.y,
+                        height: 0,
+                        text: item.text,
+                        editId: item.id,
+                      })
+                    }
                     title="Modifier"
                   >
                     ✏️
@@ -963,6 +999,46 @@ export function CesiumViewer({
       {altitudeUnavailable && !altitudeCut && (
         <div data-testid="cesium-altitude-unavailable" className="absolute right-3 top-[232px] z-30 w-[260px] rounded-lg border border-warning/40 bg-surface/90 p-3 text-xs text-warning backdrop-blur">
           Coupe : Non disponible — terrain requis
+        </div>
+      )}
+
+      {annotationDraft && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/40 p-4" data-testid="annotation-dialog">
+          <form
+            className="w-80 rounded-lg border border-border bg-surface p-4 shadow-xl"
+            onSubmit={(event) => {
+              event.preventDefault();
+              submitAnnotation();
+            }}
+          >
+            <p className="mb-2 text-sm font-medium">
+              {annotationDraft.editId ? "Modifier l'annotation" : "Nouvelle annotation"}
+            </p>
+            <input
+              autoFocus
+              value={annotationDraft.text}
+              onChange={(event) => setAnnotationDraft({...annotationDraft, text: event.target.value})}
+              placeholder="Texte de l'annotation"
+              aria-label="Texte de l'annotation"
+              className="h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+            <div className="mt-3 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setAnnotationDraft(null)}
+                className="h-8 rounded-md border border-border px-3 text-xs text-muted-foreground hover:text-foreground"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                disabled={!annotationDraft.text.trim()}
+                className="h-8 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground disabled:opacity-50"
+              >
+                Valider
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

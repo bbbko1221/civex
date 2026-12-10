@@ -9,19 +9,22 @@ export function ThemeApplicator({children}: { children: React.ReactNode }) {
   useEffect(() => {
     const root = document.documentElement;
     const theme = settings.theme;
+    const dark =
+      theme === "system"
+        ? window.matchMedia("(prefers-color-scheme: dark)").matches
+        : theme === "dark";
 
-    if (theme === "system") {
-      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-      root.classList.toggle("dark", prefersDark);
-      root.classList.toggle("light", !prefersDark);
-    } else if (theme === "dark") {
-      root.classList.add("dark");
-      root.classList.remove("light");
-    } else {
-      root.classList.add("light");
-      root.classList.remove("dark");
-    }
+    root.classList.toggle("dark", dark);
+    root.classList.toggle("light", !dark);
+    root.dataset.theme = dark ? "dark" : "light";
   }, [settings.theme]);
+
+  // Langue et sens de lecture : l'arabe bascule tout le document en RTL.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.lang = settings.language;
+    root.dir = settings.language === "ar" ? "rtl" : "ltr";
+  }, [settings.language]);
 
   return <>{children}</>;
 }

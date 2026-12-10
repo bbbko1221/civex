@@ -12,8 +12,10 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from backend.app.db import get_session_factory, reset_engine  # noqa: E402
 from backend.app.main import app  # noqa: E402
-from backend.app.models import Document, Notification, Project  # noqa: E402
-from backend.app.seed import seed  # noqa: E402
+from backend.app.models import Document, Notification, Project, Requirement  # noqa: E402
+from backend.app.seed import REQUIREMENTS, seed  # noqa: E402
+
+SEEDED_REQUIREMENT_KEYS = {key for _, key, _, _ in REQUIREMENTS}
 
 PASSWORDS = {
     "ceo": ("ceo@civex.ma", "CeoPass123!"),
@@ -41,6 +43,10 @@ def clean_state():
     try:
         db.query(Notification).delete()
         db.query(Document).delete()
+        # Retire les exigences créées dynamiquement par un import de test.
+        db.query(Requirement).filter(
+            ~Requirement.key.in_(SEEDED_REQUIREMENT_KEYS)
+        ).delete(synchronize_session=False)
         db.commit()
     finally:
         db.close()
@@ -173,6 +179,18 @@ def test_forbidden_document_write_is_403(client):
         json={"requirement_key": "dao", "filename": "dao.pdf"},
     )
     assert response.status_code == 403
+
+
+def test_import_with_new_requirement_key_creates_it(client):
+    login(client, "cdp")
+    rn12 = rn12_id()
+    response = client.post(
+        f"/api/projects/{rn12}/steps/topographie/documents",
+        json={"requirement_key": "custom_doc", "filename": "custom.pdf", "label": "Pièce personnalisée"},
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["requirement"] == "custom_doc"
+    assert response.json()["status"] == "received"
 
 
 def test_technician_can_add_on_assigned_step(client):

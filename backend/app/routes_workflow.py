@@ -18,6 +18,7 @@ router = APIRouter(prefix="/api/projects", tags=["workflow"])
 class DocumentPayload(BaseModel):
     requirement_key: str
     filename: str
+    label: str | None = None
 
 
 def _membership_guard(db: OrmSession, user: User, project_id: int) -> None:
@@ -70,7 +71,16 @@ def add_document(
         .first()
     )
     if requirement is None:
-        raise HTTPException(status_code=400, detail="Exigence inconnue pour cette étape")
+        # Une pièce importée depuis l'interface crée son exigence si elle n'est
+        # pas encore définie (elle sera suivie par le moteur des manquants).
+        requirement = Requirement(
+            step_key=step_key,
+            key=payload.requirement_key,
+            label=(payload.label or payload.requirement_key)[:255],
+            blocking=False,
+        )
+        db.add(requirement)
+        db.flush()
 
     filename = payload.filename.strip()
     if not filename:

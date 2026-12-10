@@ -10,6 +10,9 @@ import {useRouter} from "next/navigation";
 import {DocumentSlot} from "@/components/workflow/document-slot";
 import {AlignmentImport} from "@/components/workflow/alignment-import";
 import {BpdeCompare} from "@/components/workflow/bpde-compare";
+import {CpsGenerator} from "@/components/workflow/cps-generator";
+
+const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
 
 type ActionStatus = "not_started" | "in_progress" | "completed" | "verified";
 
@@ -772,7 +775,45 @@ export default function WorkflowStepPage({params}: { params: { slug: string } })
   };
 
   const handleImportDoc = (actionId: string, docId: string) => {
-    setNotice(`Import du document « ${docId} » : fonction à connecter au serveur.`);
+    setNotice(`Import du document « ${docId} » : sélectionnez un fichier.`);
+  };
+
+  const handleImportFile = async (
+    actionId: string,
+    doc: {id: string; label: string},
+    file: File,
+  ) => {
+    const projectKey = currentProject?.metadata.sourceProjectId ?? currentProject?.metadata.id ?? "";
+    const numericProject = /^\d+$/.test(String(projectKey));
+    if (!numericProject) {
+      setNotice("Sélectionnez un projet relié à la base pour importer une pièce.");
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        `${API_URL}/api/projects/${projectKey}/steps/${params.slug}/documents`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({
+            requirement_key: doc.id,
+            filename: file.name,
+            label: doc.label,
+          }),
+        },
+      );
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || "Import impossible");
+      setDocStatuses((prev) => ({
+        ...prev,
+        [actionId]: {...(prev[actionId] || {}), [doc.id]: "imported"},
+      }));
+      setNotice(`Pièce importée : ${file.name}`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Import impossible");
+    }
   };
 
   const handleGenerateDoc = (actionId: string, docId: string) => {
@@ -848,7 +889,12 @@ export default function WorkflowStepPage({params}: { params: { slug: string } })
           </Card>
 
           {params.slug === "trace-en-plan" && <AlignmentImport />}
-          {params.slug === "appel-d-offres" && <BpdeCompare />}
+          {params.slug === "appel-d-offres" && (
+            <>
+              <BpdeCompare />
+              <CpsGenerator />
+            </>
+          )}
 
           <div className="space-y-4">
             {actions.map((action) => {
@@ -892,6 +938,7 @@ export default function WorkflowStepPage({params}: { params: { slug: string } })
                                 key={doc.id}
                                 doc={{...doc, status: getDocStatus(action.id, doc.id, action)}}
                                 onImport={() => handleImportDoc(action.id, doc.id)}
+                                onImportFile={(file) => handleImportFile(action.id, doc, file)}
                                 onGenerate={() => handleGenerateDoc(action.id, doc.id)}
                                 onAnalyze={() => handleAnalyzeConcordance(action.id, doc.id)}
                                 onView={() => setNotice(`Aperçu : ${doc.label}`)}

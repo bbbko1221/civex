@@ -1,6 +1,6 @@
 "use client";
 
-import {useState} from "react";
+import {useRef, useState} from "react";
 import {FileText, Upload, Sparkles, MoreHorizontal, Eye, RefreshCw, FileEdit, File, FileSpreadsheet, Search, AlertTriangle, Info} from "lucide-react";
 import {Badge} from "@/components/ui/badge";
 import {Button} from "@/components/ui/button";
@@ -15,6 +15,7 @@ type DocumentSlotProps = {
   onView?: () => void;
   onReplace?: () => void;
   onViewReport?: () => void;
+  onImportFile?: (file: File) => void;
 };
 
 const statusConfig: Record<DocStatus, {label: string; variant: "default" | "success" | "warning" | "danger" | "purple" | "cyan"; color: string}> = {
@@ -38,10 +39,11 @@ const docTypeIcons: Record<string, React.ReactNode> = {
   "TXT": <FileText className="h-4 w-4"/>,
 };
 
-export function DocumentSlot({doc, onImport, onGenerate, onAnalyze, onView, onReplace, onViewReport}: DocumentSlotProps) {
+export function DocumentSlot({doc, onImport, onGenerate, onAnalyze, onView, onReplace, onViewReport, onImportFile}: DocumentSlotProps) {
   const status = statusConfig[doc.status] || {label: "Inconnu", variant: "default" as const, color: "text-muted-foreground"};
   const icon = docTypeIcons[doc.type] || <FileText className="h-4 w-4"/>;
   const [note, setNote] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   return (
     <div>
@@ -55,10 +57,27 @@ export function DocumentSlot({doc, onImport, onGenerate, onAnalyze, onView, onRe
         <div className="flex items-center gap-1 shrink-0">
           {doc.status === "missing" && (
             <>
-              <Button variant="ghost" size="sm" className="h-7 text-xs px-2" onClick={onImport} title="Importer un fichier">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs px-2"
+                onClick={() => (onImportFile ? fileRef.current?.click() : onImport())}
+                title="Importer un fichier depuis l'ordinateur"
+              >
                 <Upload className="h-3 w-3 me-1"/>
                 Importer
               </Button>
+              <input
+                ref={fileRef}
+                type="file"
+                className="hidden"
+                data-testid={`doc-file-${doc.id}`}
+                onChange={(event) => {
+                  const selected = event.target.files?.[0];
+                  if (selected && onImportFile) onImportFile(selected);
+                  event.target.value = "";
+                }}
+              />
               <Button variant="ghost" size="sm" className="h-7 text-xs px-2" onClick={onGenerate} title="Générer par IA">
                 <Sparkles className="h-3 w-3 me-1"/>
                 Générer (IA)

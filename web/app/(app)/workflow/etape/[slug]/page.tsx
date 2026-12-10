@@ -1,6 +1,6 @@
 "use client";
 
-import {useState} from "react";
+import {useEffect, useState} from "react";
 import {Card, CardContent, CardHeader, CardTitle} from "@/components/ui/card";
 import {Badge} from "@/components/ui/badge";
 import {Button} from "@/components/ui/button";
@@ -707,6 +707,17 @@ export default function WorkflowStepPage({params}: { params: { slug: string } })
   const [analyses, setAnalyses] = useState<Record<string, AnalysisResult | null>>({});
   const [analyzing, setAnalyzing] = useState<Record<string, boolean>>({});
   const [docStatuses, setDocStatuses] = useState<Record<string, Record<string, "missing" | "generating" | "imported" | "generated" | "analyzing" | "conforme" | "conflict">>>({});
+
+  // Les états sont indexés par action : ils doivent repartir de zéro quand on
+  // change d'étape, sinon les notes/analyses de l'étape précédente persistent.
+  useEffect(() => {
+    setActions(steps[params.slug]?.actions ?? []);
+    setExpandedNotes({});
+    setExpandedCards({});
+    setAnalyses({});
+    setAnalyzing({});
+    setDocStatuses({});
+  }, [params.slug]);
 
   if (!step) {
     return (

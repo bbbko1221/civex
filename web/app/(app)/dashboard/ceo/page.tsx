@@ -2,12 +2,12 @@
 
 import {Card, CardContent, CardHeader, CardTitle, CardDescription} from "@/components/ui/card";
 import {Badge} from "@/components/ui/badge";
-import {TrendingUp, AlertTriangle, FileText, DollarSign, MousePointer2, Hand, ZoomIn, Layers, Users, Circle, Clock, Activity, ChevronDown, ChevronRight} from "lucide-react";
+import {TrendingUp, AlertTriangle, FileText, DollarSign, Users, Circle, Clock, Activity, ChevronDown, ChevronRight} from "lucide-react";
 import {roleLabels} from "@/lib/rbac";
 import {useProject} from "@/components/providers/project-provider";
 import {useDatabase} from "@/lib/database-context";
 import {useSettings} from "@/lib/settings-context";
-import {useState, useEffect} from "react";
+import {useState} from "react";
 import dynamic from "next/dynamic";
 
 const MapViewer = dynamic(() => import("@/components/map-viewer").then((mod) => mod.MapViewer), {
@@ -18,13 +18,6 @@ const MapViewer = dynamic(() => import("@/components/map-viewer").then((mod) => 
     </div>
   ),
 });
-
-const mapTools = [
-  {id: "navigate", label: "Souris", icon: MousePointer2},
-  {id: "measure", label: "Mesurer", icon: Hand},
-  {id: "area", label: "Surface", icon: ZoomIn},
-  {id: "annotate", label: "Annoter", icon: Layers},
-];
 
 const viewModes = [
   {id: "2d", label: "2D"},
@@ -38,22 +31,8 @@ export default function CEODashboard() {
   const {users, activities, isConnected, lastSync} = useDatabase();
   const {settings} = useSettings();
   const [viewMode, setViewMode] = useState<"2d" | "3d" | "cesium" | "split">(settings.mapDefaultView);
-  const [activeTool, setActiveTool] = useState<"navigate" | "measure" | "area" | "leveling" | "annotate" | "profile" | "volume" | "dtm" | "altitude">("navigate");
   const [expandedUser, setExpandedUser] = useState<string | null>(null);
   const [showAllUsers, setShowAllUsers] = useState(false);
-
-  useEffect(() => {
-    const handler = (e: Event) => {
-      const tool = (e as CustomEvent).detail?.tool;
-      if (tool) {
-        setActiveTool(tool);
-      }
-    };
-    window.addEventListener("cesium-tool-change", handler);
-    return () => {
-      window.removeEventListener("cesium-tool-change", handler);
-    };
-  }, []);
 
   const onlineUsers = users.filter((u) => u.isOnline);
   const offlineUsers = users.filter((u) => !u.isOnline);
@@ -149,25 +128,13 @@ export default function CEODashboard() {
                 <CardContent className="p-0">
                   <div className="relative h-[300px] overflow-hidden">
                     <MapViewer
+                      key={currentProject.metadata.id}
                       projectName={currentProject.metadata.nom}
+                      projectId={currentProject.metadata.id}
                       mode={viewMode}
-                      activeTool={activeTool}
                       onReady={() => {}}
                       onError={() => {}}
                     />
-                    <div className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-lg border border-border bg-surface/90 p-1 backdrop-blur">
-                      {mapTools.map((tool) => (
-                        <button
-                          key={tool.id}
-                          type="button"
-                          className={"flex h-8 w-8 items-center justify-center rounded-md text-xs transition-colors " + (activeTool === tool.id ? "bg-border text-foreground" : "text-muted-foreground hover:bg-border/60 hover:text-foreground")}
-                          onClick={() => setActiveTool(tool.id as "navigate" | "measure" | "area" | "leveling" | "annotate" | "profile" | "volume" | "dtm" | "altitude")}
-                          title={tool.label}
-                        >
-                          <tool.icon className="h-4 w-4"/>
-                        </button>
-                      ))}
-                    </div>
                     <div className={"absolute right-3 top-3 z-10 flex items-center gap-1 rounded-lg border border-border bg-surface/90 p-1 backdrop-blur transition-opacity duration-300 " + (viewMode === "2d" ? "opacity-0 pointer-events-auto hover:opacity-100" : "opacity-100")}>
                       {viewModes.map((mode) => (
                         <button

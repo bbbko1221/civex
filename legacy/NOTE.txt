@@ -1,0 +1,25 @@
+ARCHIVE - CIVEX v2 / PHASE 0
+============================
+
+Ce dossier contient les interfaces et outils en double de l'ancienne application.
+Ils sont conservés UNIQUEMENT pour référence historique.
+
+Contenu :
+- ui/streamlit/app.py            : ancienne interface Streamlit
+- ui/tkinter/desktop_app.py      : ancienne interface tkinter/customtkinter
+- ui/tkinter/btpaisuite/         : anciens écrans et widgets tkinter
+- tests/test_btpaisuite.py       : anciens tests GUI (plus collectés par pytest)
+- launchers/                     : anciens lanceurs à la racine du projet
+- deploy/                        : anciens scripts de déploiement (référencent des fichiers absents)
+
+Points importants :
+- Ces fichiers ne sont PAS maintenus et ne font PAS partie de la stack active.
+- Leurs imports internes ne sont PAS garantis après le déplacement depuis src/ui/,
+  tests/, deploy/ et de la racine. Les dépendances correspondantes
+  (streamlit, customtkinter, python-docx, tqdm, python-dotenv, langchain,
+  langchain-openai, llama-index) ne sont pas installées par requirements.txt racine.
+- pytest n'examine que tests/ (voir pytest.ini : testpaths = tests,
+  norecursedirs = legacy ...). Les tests GUI archivés ne sont donc pas exécutés.
+- La stack active est : backend/ (FastAPI) + web/ (Next.js), avec setup.bat / run.bat à la racine.
+
+Ne pas utiliser ces fichiers comme source de vérité pour l'application actuelle.

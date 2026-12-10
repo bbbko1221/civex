@@ -8,35 +8,24 @@ import {Button} from "@/components/ui/button";
 import {CreateProjectModal} from "@/components/projects/create-project-modal";
 import {FileText, Trash2, AlertTriangle, X} from "lucide-react";
 import {Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter} from "@/components/ui/dialog";
-import {Input} from "@/components/ui/input";
 
 export default function ProjetsPage() {
   const {projects, currentProject, loadProject, deleteProject} = useProject();
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [projectToDelete, setProjectToDelete] = useState<string | null>(null);
-  const [deleteCode, setDeleteCode] = useState("");
-  const [deleteError, setDeleteError] = useState("");
   const [deleteLoading, setDeleteLoading] = useState(false);
 
   const handleDeleteRequest = (projectId: string) => {
     setProjectToDelete(projectId);
-    setDeleteCode("");
-    setDeleteError("");
     setDeleteDialogOpen(true);
   };
 
   const handleDeleteConfirm = async () => {
     if (!projectToDelete) return;
     setDeleteLoading(true);
-    setDeleteError("");
-    const success = await deleteProject(projectToDelete, deleteCode);
-    if (success) {
-      setDeleteDialogOpen(false);
-      setProjectToDelete(null);
-      setDeleteCode("");
-    } else {
-      setDeleteError("Code incorrect. Veuillez réessayer.");
-    }
+    await deleteProject(projectToDelete);
+    setDeleteDialogOpen(false);
+    setProjectToDelete(null);
     setDeleteLoading(false);
   };
 
@@ -126,33 +115,20 @@ export default function ProjetsPage() {
               Supprimer le projet
             </DialogTitle>
             <DialogDescription>
-              Cette action est irréversible. Entrez le code confidentiel pour confirmer la suppression.
+              Retirer ce brouillon du stockage local de ce navigateur. Aucune suppression
+              serveur n&apos;est effectuée.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3 py-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Code confidentiel</label>
-              <Input
-                type="password"
-                placeholder="Entrez le code..."
-                value={deleteCode}
-                onChange={(e) => {
-                  setDeleteCode(e.target.value);
-                  setDeleteError("");
-                }}
-                className={deleteError ? "border-danger" : ""}
-              />
-              {deleteError && <p className="text-xs text-danger">{deleteError}</p>}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Le code par défaut est <strong>1234</strong>.
+          <div className="py-4">
+            <p className="text-sm text-muted-foreground">
+              Ce projet disparaîtra de la liste locale. Vous pourrez en recréer un à tout moment.
             </p>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteDialogOpen(false)} disabled={deleteLoading}>
               Annuler
             </Button>
-            <Button variant="danger" onClick={handleDeleteConfirm} disabled={deleteLoading || !deleteCode}>
+            <Button variant="danger" onClick={handleDeleteConfirm} disabled={deleteLoading}>
               {deleteLoading ? "Suppression..." : "Supprimer"}
             </Button>
           </DialogFooter>

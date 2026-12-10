@@ -18,20 +18,14 @@ import {
 export function CreateProjectModal() {
   const {createProject} = useProject();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({nom: "", reference: "", maitre_ouvrage: "", lieu: "", code: ""});
+  const [form, setForm] = useState({nom: "", reference: "", maitre_ouvrage: "", lieu: ""});
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.nom.trim()) return;
-    if (form.code !== "1234") {
-      setError("Code confidentiel incorrect.");
-      return;
-    }
 
     setSaving(true);
-    setError("");
     try {
       await createProject({
         nom: form.nom.trim(),
@@ -40,7 +34,7 @@ export function CreateProjectModal() {
         lieu: form.lieu.trim(),
       });
       setOpen(false);
-      setForm({nom: "", reference: "", maitre_ouvrage: "", lieu: "", code: ""});
+      setForm({nom: "", reference: "", maitre_ouvrage: "", lieu: ""});
     } finally {
       setSaving(false);
     }
@@ -60,7 +54,8 @@ export function CreateProjectModal() {
           <DialogHeader>
             <DialogTitle>Nouveau projet</DialogTitle>
             <DialogDescription>
-              Créez un nouveau projet. Entrez le code confidentiel pour confirmer.
+              Ce brouillon est enregistré uniquement dans ce navigateur. Aucune authentification
+              ni synchronisation serveur n&apos;est active à ce stade (prévu en phase 1).
             </DialogDescription>
           </DialogHeader>
 
@@ -104,23 +99,6 @@ export function CreateProjectModal() {
                 onChange={(e) => setForm((f) => ({...f, lieu: e.target.value}))}
                 placeholder="Ex: Région de Sidi Ifni"
               />
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="code">Code confidentiel</Label>
-              <Input
-                id="code"
-                type="password"
-                value={form.code}
-                onChange={(e) => {
-                  setForm((f) => ({...f, code: e.target.value}));
-                  setError("");
-                }}
-                placeholder="Entrez le code..."
-                className={error ? "border-danger" : ""}
-              />
-              {error && <p className="text-xs text-danger">{error}</p>}
-              <p className="text-[10px] text-muted-foreground">Code par défaut : 1234</p>
             </div>
           </div>
 

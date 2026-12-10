@@ -13,7 +13,13 @@ __pycache__/
 venv/
 .venv/
 
-# Configuration locale (jeton Cesium)
+# Configuration locale (jetons, secrets) - modèles versionnés ci-dessous
+config/.env
+.env
+.env.*
+!config/.env.example
+!.env.example
+!web/.env.local.example
 web/.env.local
 
 # Documentation exclue du dépôt
@@ -21,4 +27,14 @@ README*.md
 
 # Journaux et résultats de tests locaux
 *.log
+*.tsbuildinfo
 web/test-results/
+web/screenshots/
+web/playwright-report/
+
+# Base SQLite : fichiers transitoires (la base .db reste versionnée)
+data/*.db-wal
+data/*.db-shm
+
+# Interface archivée et tests GUI (non maintenus, non collectés par pytest)
+legacy/tests/

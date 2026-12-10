@@ -115,9 +115,10 @@ export default function IngenieurDashboard() {
                 <CardContent className="p-0">
                   <div className="relative h-[340px] overflow-hidden">
                     <MapViewer
+                      key={currentProject.metadata.id}
                       projectName={currentProject.metadata.nom}
+                      projectId={currentProject.metadata.id}
                       mode={viewMode}
-                      activeTool="navigate"
                       onReady={() => {}}
                       onError={() => {}}
                     />
